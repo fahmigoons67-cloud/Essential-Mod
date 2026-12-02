@@ -223,14 +223,16 @@ abstract class GpuTextureImpl(private val format: GpuTexture.Format) : GpuTextur
         //$$     throw UnsupportedOperationException("Currently only DEPTH32 format is supported.")
         //$$ }
         //$$
-        //#if MC < 26.3
-        //$$ // B3D's copyTextureToBuffer doesn't work properly for depth textures, it always uses the color attachment
-        //$$ // of its internal framebuffer.
-        //$$ // The Vulkan one seems fine.
+        //$$ // B3D's OpenGL implementation of copyTextureToBuffer is broken for depth textures:
+        //$$ // - on 26.2 it always uses the color attachment; fixed in 26.3-snapshot-10
+        //$$ // - on 26.3 it sets glReadBuffer(GL_NONE) but never un-sets it, breaking copyTextureToBuffer for color
+        //$$ //   textures; fixed in 26.4-snapshot-7 by completely removing the call
+        //$$ // - on all versions it fails to set glDrawBuffer(GL_NONE) and on all but 26.3 also glReadBuffer(GL_NONE)
+        //$$ //   both of which are required for the framebuffer to be considered complete prior to OpenGL 4.1 (and the
+        //$$ //   game technically only requires 3.3)
         //$$ if (b3d is GlTexture) {
         //$$     return readPixelDepthsOpenGl(x, y, width, height)
         //$$ }
-        //#endif
         //$$
         //$$ val bufferSize = width * height * 4
         //$$ val buffer = RenderSystem.getDevice().createBuffer(
@@ -261,7 +263,6 @@ abstract class GpuTextureImpl(private val format: GpuTexture.Format) : GpuTextur
         //#endif
     }
 
-    //#if MC < 26.3
     private fun readPixelDepthsOpenGl(x: Int, y: Int, width: Int, height: Int): FloatBuffer {
         val prevReadFrameBufferBinding = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
         glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, depthReadFrameBuffer)
@@ -271,7 +272,6 @@ abstract class GpuTextureImpl(private val format: GpuTexture.Format) : GpuTextur
         glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevReadFrameBufferBinding)
         return result
     }
-    //#endif
 
     private class ByteBufferBitmap(
         override val width: Int,

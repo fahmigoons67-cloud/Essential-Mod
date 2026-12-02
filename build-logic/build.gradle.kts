@@ -37,7 +37,9 @@ dependencies {
     implementation("org.ow2.asm:asm-commons:9.9.1")
     implementation ("com.google.guava:guava:30.1.1-jre")
 
-    implementation("gg.essential:essential-gradle-toolkit:0.7.3")
+    implementation("gg.essential:essential-gradle-toolkit:0.7.4") {
+        exclude("com.github.replaymod", "preprocessor")
+    }
     // TODO remove once EGT is updated
     implementation("com.github.replaymod:preprocessor:221276c7d!!")
     // TODO remove once preprocessor+EGT are updated

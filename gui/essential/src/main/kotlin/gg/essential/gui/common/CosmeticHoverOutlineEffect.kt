@@ -357,7 +357,7 @@ private class CosmeticHoverOutlineEffectRenderer : SpecialRenderer<CosmeticHover
             val gpuTexture = platform.wrapGpuTexture(GpuTexture.Format.DEPTH32, this)
             val depth = gpuTexture.readPixelDepth(
                 instance.args.hoveredX + instance.dstX,
-                texture.height - (instance.args.hoveredY + instance.dstY),
+                texture.height - (instance.args.hoveredY + instance.dstY + 1),
             )
             return if (platform.usesReversedZ) 1 - depth else depth
         }
