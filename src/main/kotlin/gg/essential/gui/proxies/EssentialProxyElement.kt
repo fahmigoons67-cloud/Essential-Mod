@@ -124,7 +124,11 @@ abstract class EssentialProxyElement<T : UIComponent>(
             // we will hide these draws by moving them way outside the screen, or using the scissor stack in 1.20+
             //#if MC>=12000
             //$$ context.enableScissor(0, 0, 0, 0)
+            //#if MC >= 26.4
+            //$$ super.extractRenderState(context)
+            //#else
             //$$ super.render(context, mouseX, mouseY, partialTicks)
+            //#endif
             //$$ context.disableScissor()
             //#elseif MC>=11600
             //$$ matrixStack.push()
@@ -155,7 +159,9 @@ abstract class EssentialProxyElement<T : UIComponent>(
         val newMouseY = if (forcedHover) y else mouseY
 
         val vanillaRender = { cont: UDrawContext ->
-            //#if MC>=12000
+            //#if MC >= 26.4
+            //$$ super.extractRenderState(cont.mc)
+            //#elseif MC >= 1.20
             //$$ super.render(cont.mc, newMouseX, newMouseY, partialTicks)
             //#elseif MC>=11600
             //$$ super.render(matrixStack, newMouseX, newMouseY, partialTicks)
@@ -183,8 +189,12 @@ abstract class EssentialProxyElement<T : UIComponent>(
     }
 
     //#if MC>=12111
+    //#if MC >= 26.4
+    //$$ override fun extractContents(context: GuiGraphicsExtractor) {
+    //#else
     //$$ // Note: This method is misnamed, it's actually responsible for drawing the entire content. See `ButtonWidget.Text`
     //$$ override fun drawIcon(context: DrawContext, mouseX: Int, mouseY: Int, deltaTicks: Float) {
+    //#endif
     //$$     drawButton(context)
     //$$     drawLabel(context.getHoverListener(this, DrawContext.HoverType.NONE))
     //$$ }

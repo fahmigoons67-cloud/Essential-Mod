@@ -82,8 +82,6 @@ val httpClient: CompletableFuture<OkHttpClient> = CompletableFuture.supplyAsync 
                     .build()
             )
         }
-        // FIXME temporary workaround, not to be included in release builds
-        .apply {  }
         .build()
 }
 

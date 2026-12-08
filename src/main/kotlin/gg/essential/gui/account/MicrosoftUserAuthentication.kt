@@ -9,40 +9,43 @@
  * commercialize, or otherwise exploit, or create derivative works based
  * upon, this file or any other in this repository, all of which is reserved by Essential.
  */
+@file:UseSerializers(UuidAsStringSerializer::class, InstantAsSecondsAndNanosSerializer::class)
 package gg.essential.gui.account
 
-import com.mojang.authlib.exceptions.InvalidCredentialsException
 import gg.essential.minecraftauth.exception.AuthenticationException
 import gg.essential.minecraftauth.microsoft.MicrosoftAuthenticationService
 import gg.essential.minecraftauth.microsoft.response.MicrosoftAccessTokenResponse
 import gg.essential.minecraftauth.minecraft.MinecraftAuthenticationService
 import gg.essential.minecraftauth.xbox.XboxLiveAuthenticationService
-import gg.essential.lib.gson.JsonDeserializationContext
-import gg.essential.lib.gson.JsonDeserializer
-import gg.essential.lib.gson.JsonElement
-import gg.essential.lib.gson.JsonPrimitive
-import gg.essential.lib.gson.JsonSerializationContext
-import gg.essential.lib.gson.JsonSerializer
-import gg.essential.lib.gson.annotations.JsonAdapter
+import gg.essential.util.InstantAsSecondsAndNanosSerializer
 import gg.essential.util.UUIDUtil
-import java.lang.reflect.Type
+import gg.essential.util.UuidAsStringSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlinx.serialization.json.buildJsonObject
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-class MicrosoftUserAuthentication {
-
-    private var accessToken: Token? = null
-
-    @field:JsonAdapter(LegacyTokenSerializer::class)
-    private var refreshToken: Token? = null
-    private var xblToken: Token? = null
-    private var xstsToken: Token? = null
-    private var uhs: String? = null
-    private var mcToken: Token? = null
-    private var profile: GameProfile? = null
-    val expiryTime: Instant?
-        get() = refreshToken?.expires
+@Serializable
+class MicrosoftUserAuthentication(
+    @Serializable(LegacyTokenSerializer::class)
+    private var accessToken: Token,
+    @Serializable(LegacyTokenSerializer::class)
+    private var refreshToken: Token,
+    private var xblToken: Token? = null,
+    private var xstsToken: Token? = null,
+    private var uhs: String? = null,
+    private var mcToken: Token? = null,
+    private var profile: GameProfile? = null,
+) {
+    val expiryTime: Instant
+        get() = refreshToken.expires
 
     class OAuthData(
         val codeVerifier: String,
@@ -50,14 +53,7 @@ class MicrosoftUserAuthentication {
         val code: String,
     )
 
-    fun logInViaOAuth(oAuthData: OAuthData): Pair<GameProfile, String> {
-        // Acquires [accessToken] and [refreshToken] via OAuth
-        acquireAccessTokenViaOAuth(oAuthData)
-        // uses just-acquired [accessToken] to log in
-        return logIn()
-    }
-
-    fun logIn(forceRefresh: Boolean = false): Pair<GameProfile, String> {
+    suspend fun logIn(forceRefresh: Boolean = false): Pair<GameProfile, String> {
         if (forceRefresh) {
             mcToken = null
         }
@@ -66,42 +62,24 @@ class MicrosoftUserAuthentication {
         return Pair(profile, token)
     }
 
-    fun refreshRefreshToken() {
+    suspend fun refreshRefreshToken() {
         acquireAccessToken(true)
     }
 
-    private fun acquireAccessToken(forceRefresh: Boolean): String {
+    private suspend fun acquireAccessToken(forceRefresh: Boolean): String {
         if (!forceRefresh) {
             accessToken.ifValid { return it }
         }
 
-        val refreshToken = this.refreshToken
-            ?: throw InvalidCredentialsException("Re-authentication with Microsoft required")
         val response = MicrosoftAuthenticationService.refreshAccessToken(refreshToken.value)
-        saveMicrosoftTokens(response)
+        refreshToken = response.refreshToken()
+        accessToken = response.accessToken()
 
         return response.accessToken
-    }
-
-    private fun acquireAccessTokenViaOAuth(oAuthData: OAuthData): String {
-        val codeVerifier = oAuthData.codeVerifier
-        val redirectUri = oAuthData.redirectUri
-        val code = oAuthData.code
-
-        val response = MicrosoftAuthenticationService.exchangeCodeForAccessToken(code, codeVerifier, redirectUri)
-        saveMicrosoftTokens(response)
-
-        return response.accessToken
-    }
-
-    private fun saveMicrosoftTokens(response: MicrosoftAccessTokenResponse) {
-        // Refresh tokens last 90 days https://docs.microsoft.com/en-us/azure/active-directory/develop/refresh-tokens
-        this.refreshToken = Token(response.refreshToken, Instant.now() + Duration.ofDays(90))
-        this.accessToken = Token(response.accessToken, Instant.now() + Duration.ofSeconds(response.expiresIn))
     }
 
     // https://wiki.vg/Microsoft_Authentication_Scheme#Authenticate_with_XBL
-    private fun acquireXBLToken(retry: Boolean = true): String {
+    private suspend fun acquireXBLToken(retry: Boolean = true): String {
         xblToken.ifValid { return it }
 
         val accessToken = acquireAccessToken(false)
@@ -110,7 +88,7 @@ class MicrosoftUserAuthentication {
             XboxLiveAuthenticationService.authenticateWithXboxLive(accessToken)
         } catch (e: AuthenticationException.InvalidCredentials) {
             if (retry) {
-                this.accessToken = null
+                acquireAccessToken(true)
                 return this.acquireXBLToken(false)
             } else {
                 throw e
@@ -123,7 +101,7 @@ class MicrosoftUserAuthentication {
         return response.token
     }
 
-    private fun acquireXSTSToken(retry: Boolean = true): Pair<String, String> {
+    private suspend fun acquireXSTSToken(retry: Boolean = true): Pair<String, String> {
         xstsToken.ifValid { return Pair(it, uhs!!) }
 
         val xblToken = acquireXBLToken()
@@ -147,7 +125,7 @@ class MicrosoftUserAuthentication {
         return response.token to userHash
     }
 
-    private fun acquireMCToken(retry: Boolean = true): String {
+    private suspend fun acquireMCToken(retry: Boolean = true): String {
         mcToken.ifValid { return it }
 
         val (xstsToken, uhs) = acquireXSTSToken()
@@ -174,7 +152,7 @@ class MicrosoftUserAuthentication {
         return token
     }
 
-    private fun acquireGameProfile(): GameProfile {
+    private suspend fun acquireGameProfile(): GameProfile {
         // We acquire the token before checking the cache so that we regularly refresh the profile.
         val token = acquireMCToken()
         profile?.let { return it }
@@ -186,6 +164,7 @@ class MicrosoftUserAuthentication {
         return profile
     }
 
+    @Serializable
     data class Token(val value: String, val expires: Instant) {
         val expired: Boolean
             get() = expires.isBefore(Instant.now())
@@ -197,17 +176,29 @@ class MicrosoftUserAuthentication {
         }
     }
 
-    private class LegacyTokenSerializer : JsonSerializer<Token>, JsonDeserializer<Token> {
-        override fun deserialize(json: JsonElement, typeOfT: Type, context: JsonDeserializationContext): Token {
-            return when (json) {
-                is JsonPrimitive -> Token(json.asString, Instant.now())
-                else -> context.deserialize(json, Token::class.java)
+    private class LegacyTokenSerializer : JsonTransformingSerializer<Token>(Token.serializer()) {
+        override fun transformDeserialize(element: JsonElement): JsonElement {
+            if (element is JsonNull || element is JsonPrimitive) {
+                return buildJsonObject {
+                    put("value", if (element is JsonNull) JsonPrimitive("") else element)
+                    put("expires", Json.encodeToJsonElement(InstantAsSecondsAndNanosSerializer, Instant.EPOCH))
+                }
             }
+            return element
         }
-
-        override fun serialize(src: Token, typeOfSrc: Type, context: JsonSerializationContext): JsonElement =
-            context.serialize(src)
     }
 
+    @Serializable
     data class GameProfile(val id: UUID, val name: String)
+
+    companion object {
+        suspend fun createFromOAuth(oAuthData: OAuthData): MicrosoftUserAuthentication {
+            val response = MicrosoftAuthenticationService.exchangeCodeForAccessToken(oAuthData.code, oAuthData.codeVerifier, oAuthData.redirectUri)
+            return MicrosoftUserAuthentication(response.accessToken(), response.refreshToken())
+        }
+
+        // Refresh tokens last 90 days https://docs.microsoft.com/en-us/azure/active-directory/develop/refresh-tokens
+        private fun MicrosoftAccessTokenResponse.refreshToken() = Token(refreshToken, Instant.now() + Duration.ofDays(90))
+        private fun MicrosoftAccessTokenResponse.accessToken() = Token(accessToken, Instant.now() + Duration.ofSeconds(expiresIn))
+    }
 }

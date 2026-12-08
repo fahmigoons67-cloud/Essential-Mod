@@ -42,10 +42,10 @@ public abstract class MixinServerData implements ServerDataExt {
     private Boolean shareWithFriends;
 
     @Unique
-    private boolean showDownloadIcon;
+    private boolean showDownloadIcon = false;
 
     @Unique
-    private String recommendedVersion;
+    private String recommendedVersion = null;
 
     @Override
     public boolean getEssential$isTrusted() {

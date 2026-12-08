@@ -145,7 +145,7 @@ class InfraEquippedOutfitsManager(
                 }
 
                 // And queue the cape to be updated at Mojang
-                if (!capeDisabled && capeHash != null) {
+                if (!capeDisabled && capeHash != null && capeHash.length == 64) {
                     queueOwnMojangCape(capeHash)
                 }
             }

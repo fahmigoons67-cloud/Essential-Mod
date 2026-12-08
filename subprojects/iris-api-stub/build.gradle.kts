@@ -18,5 +18,5 @@ plugins {
 java.toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 
 dependencies {
-    minecraft("com.mojang:minecraft:26.3-pre-1")
+    minecraft("com.mojang:minecraft:26.4-pre-2")
 }

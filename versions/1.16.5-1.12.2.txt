@@ -89,8 +89,12 @@ net.minecraftforge.eventbus.api.IEventBus net.minecraftforge.fml.common.eventhan
 net.minecraftforge.fml.client.gui.screen.ModListScreen net.minecraftforge.fml.client.GuiModList
 net.minecraftforge.versions.forge.ForgeVersion net.minecraftforge.common.ForgeVersion
 net.minecraft.util.concurrent.ThreadTaskExecutor isOnExecutionThread() net.minecraft.util.IThreadListener isCallingFromMinecraftThread()
-net.minecraft.client.gui.widget.list.ResourcePackList.ResourcePackEntry net.minecraft.client.resources.ResourcePackListEntry
 net.minecraft.client.gui.widget.list.ResourcePackList net.minecraft.client.gui.GuiResourcePackList
+net.minecraft.client.gui.widget.list.ResourcePackList.ResourcePackEntry net.minecraft.client.resources.ResourcePackListEntry
 net.minecraft.client.gui.screen.Screen hasShiftDown() isShiftKeyDown()
 net.minecraft.client.gui.widget.list.ResourcePackList.ResourcePackEntry func_238920_a_() showHoverOverlay()
 net.minecraft.client.renderer.entity.layers.HeldItemLayer net.minecraft.client.renderer.entity.layers.LayerHeldItem
+net.minecraft.client.gui.screen.WorldSelectionList.Entry net.minecraft.client.gui.GuiListWorldSelectionEntry
+net.minecraft.client.gui.screen.WorldSelectionList.Entry field_214451_d worldSummary
+net.minecraft.client.gui.screen.WorldSelectionList.Entry field_214449_b client
+

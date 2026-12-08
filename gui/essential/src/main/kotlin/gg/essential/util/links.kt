@@ -14,3 +14,5 @@ package gg.essential.util
 import java.net.URI
 
 val ESSENTIAL_ANALYTICS_AND_DATA_SHARING_URI: URI = URI("https://essential.gg/wiki/analytics-and-data-sharing")
+val ESSENTIAL_TERMS_OF_USE_URI: URI = URI("https://essential.gg/terms-of-use")
+val ESSENTIAL_PRIVACY_POLICY_URI: URI = URI("https://essential.gg/privacy-policy")

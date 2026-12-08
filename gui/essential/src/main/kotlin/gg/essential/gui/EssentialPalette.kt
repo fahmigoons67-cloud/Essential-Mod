@@ -14,6 +14,7 @@ package gg.essential.gui
 import gg.essential.config.LoadsResources
 import gg.essential.elementa.components.UIImage
 import gg.essential.elementa.font.BasicFontRenderer
+import gg.essential.elementa.font.FontProvider
 import gg.essential.elementa.font.data.Font
 import gg.essential.elementa.state.BasicState
 import gg.essential.elementa.state.State
@@ -140,6 +141,9 @@ object EssentialPalette {
     val COMPONENT_BACKGROUND_HIGHLIGHT: Color = Color(0x323232)
 
     @JvmField
+    val GUI_BACKGROUND_LIGHTER: Color = Color(0x1C1C1C)
+
+    @JvmField
     val GUI_BACKGROUND: Color = Color(0x181818)
 
     @JvmField
@@ -208,6 +212,9 @@ object EssentialPalette {
 
     @JvmField
     val BLUE_SHADOW: Color = Color(0x0A253F)
+
+    @JvmField
+    val BLUE_COIN_SHADOW: Color = Color(0x262B3E)
 
     @JvmField
     val OTHER_BUTTON_ACTIVE: Color = Color(0x999999)
@@ -503,6 +510,9 @@ object EssentialPalette {
 
     @JvmField
     val GRADIENT_MODAL_BACKGROUND_END: Color = Color(0x10161E)
+
+    @JvmField
+    val GRADIENT_WARNING_MODAL_BACKGROUND_END: Color = Color(0x2A2310)
 
     /** Gray/gray600 */
     @JvmField
@@ -1137,6 +1147,23 @@ object EssentialPalette {
     private val MINECRAFT_FIVE_FONT by lazy { loadFont("minecraft-five") }
 
     val MINECRAFT_TEN by lazy { BasicFontRenderer(MINECRAFT_TEN_FONT) }
+
+    /**
+     * [MINECRAFT_TEN], but with the space for characters that go below the baseline and the shadow excluded from the
+     * text's height. This makes the height of the text match its glyph height (10px), matching how the text is
+     * measured in Figma.
+     *
+     * Note: This explicitly does _not_ use [FontProvider.disregardShadows], because it subtracts 1 pixel from
+     * [FontProvider.getStringWidth], but the [BasicFontRenderer.getStringDimensions] already removes that trailing
+     * letter spacing.
+     */
+    val MINECRAFT_TEN_SIMPLE: FontProvider by lazy {
+        object : FontProvider by MINECRAFT_TEN {
+            override fun getBelowLineHeight(): Float = 0f
+            override fun getShadowHeight(): Float = 0f
+        }
+    }
+
     val MINECRAFT_FIVE by lazy { BasicFontRenderer(MINECRAFT_FIVE_FONT) }
 
     @LoadsResources("/assets/essential/fonts/%name%.(json|png)")

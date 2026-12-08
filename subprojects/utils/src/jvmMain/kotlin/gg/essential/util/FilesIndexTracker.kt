@@ -30,6 +30,7 @@ import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.inputStream
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
+import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.io.path.relativeToOrNull
 import kotlin.io.path.writeText
@@ -53,11 +54,13 @@ class FilesIndexTracker(
     private val rootPath: Path,
 ) {
     private val entries: MutableMap<@Contextual Path, Entry> = mutableMapOf()
+    private val folders: MutableList<Path> = mutableListOf()
     private var latestObservedTime: Long = 0
 
     var ignore: (relPath: Path) -> Boolean = { false }
 
     fun getSha256Entries(): Map<Path, Pair<ByteArray, Long>> = entries.mapValues { it.value.sha256 to it.value.meta.size }
+    fun getFolders(): List<Path> = folders.toList()
 
     fun getMd5(path: Path): ByteArray? =
         path.relativeToOrNull(rootPath)?.let { entries[it] }?.md5
@@ -66,6 +69,7 @@ class FilesIndexTracker(
         path.relativeToOrNull(rootPath)?.let { entries[it] }?.sha256
 
     fun update(fileReader: FileReader = SimpleFileReader) {
+        folders.clear()
         entries.values.forEach { it.visited = false }
         update(fileReader, rootPath, IsInThePast())
         entries.values.removeIf { !it.visited }
@@ -73,7 +77,11 @@ class FilesIndexTracker(
 
     private fun update(fileReader: FileReader, path: Path, isInThePast: IsInThePast) {
         when {
-            path.isDirectory() -> path.forEachDirectoryEntry { update(fileReader, it, isInThePast) }
+            path.isDirectory() -> {
+                val relPath = path.relativeToOrNull(rootPath)
+                if (relPath != null && !(relPath.nameCount == 1 && relPath.name.isEmpty())) folders.add(relPath)
+                path.forEachDirectoryEntry { update(fileReader, it, isInThePast) }
+            }
             path.isRegularFile() -> checkEntry(fileReader, path, path.relativeToOrNull(rootPath) ?: return, isInThePast)
         }
     }

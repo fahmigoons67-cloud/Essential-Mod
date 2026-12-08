@@ -65,6 +65,8 @@ public class BuildInfo {
         //$$ 26_02_00;
         //#elseif MC == 26.3
         //$$ 26_03_00;
+        //#elseif MC == 26.4
+        //$$ 26_04_00;
         //#else
         //$$ ADD_CASE_FOR_NEW_VERSION_TO_ABOVE_LIST;
         //#endif

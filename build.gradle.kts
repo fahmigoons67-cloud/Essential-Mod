@@ -41,35 +41,19 @@ val stripKotlinMetadata = registerStripKotlinMetadataAttribute("strip-kotlin-met
 
 dependencies {
     implementation(bundle(project(":feature-flags"))!!)
-    implementation(bundle(project(":libs"))!!)
-    implementation(bundle(project(":infra"))!!)
-    implementation(bundle(project(":vigilance2"))!!)
-    implementation(bundle(project(":gui:elementa"))!!)
-    implementation(bundle(project(":gui:essential"))!!)
-    implementation(bundle(project(":gui:vigilance"))!!)
+    implementation(bundle(project(":mod"))!!)
     implementation(project(":api:" + project.name, configuration = if (platform.isUnobfuscated) null else "namedElements"))
     bundle(project(":api:" + project.name))
 
     implementation(bundle("com.github.KevinPriv:keventbus:c52e0a2") {
         attributes { attribute(stripKotlinMetadata, true) }
     })
-    implementation(bundle(project(":kdiscordipc"))!!)
-
-    implementation(bundle(project(":cosmetics"))!!)
 
     implementation(bundle(project(":lwjgl3"))!!)
     runtimeOnly(bundle(project(":lwjgl3:impl"))!!)
 
 
-    // In order to get proper IDE support, we want to use a non-relocated MixinExtras version in dev.
-    // This gets transformed by `relocatedJar` to use our bundled relocated version for production.
-    implementation(annotationProcessor("io.github.llamalad7:mixinextras-common:${libs.versions.mixinextras.get()}")!!)
-    listOf(configurations.implementation, configurations.annotationProcessor).forEach {
-        it.configure {
-            exclude(group = "gg.essential.lib", module = "mixinextras")
-        }
-    }
-    bundle("gg.essential.lib:mixinextras:${libs.versions.mixinextras.get()}")
+    implementation(bundle(annotationProcessor("io.github.llamalad7:mixinextras-common:${libs.versions.mixinextras.get()}")!!)!!)
 
     // Some of our dependencies rely on slf4j but that's not included in MC prior to 1.17, so we'll manually bundle a
     // log4j adapter for those versions
@@ -89,9 +73,11 @@ dependencies {
     }
     if (platform.mcVersion >= 12105 && (platform.isFabric || platform.isNeoForge)) {
         repositories.modrinth()
-        if (platform.mcVersion >= 26_03_00) {
+        if (platform.mcVersion >= 26_04_00) {
             // TODO replace with proper version once released
             compileOnly(project(":iris-api-stub"))
+        } else if (platform.mcVersion >= 26_03_00) {
+            modCompileOnly("maven.modrinth:iris:1.11.7+26.3-${platform.loaderStr}")
         } else if (platform.mcVersion >= 1_21_06) {
             modCompileOnly("maven.modrinth:iris:1.9.1+1.21.7-${platform.loaderStr}")
         } else {
@@ -168,6 +154,7 @@ dependencies {
             26_01_02 -> "0.143.14+26.1"
             26_02_00 -> "0.151.0+26.2"
             26_03_00 -> "0.159.1+26.3"
+            26_04_00 -> "0.167.1+26.4"
             else -> error("No fabric API version configured!")
         }
         include(modImplementation(fabricApi.module("fabric-api-base", fapiVersion))!!)
@@ -275,8 +262,8 @@ tasks.relocatedJar {
         relocate("org.slf4j", "gg.essential.lib.slf4j")
     }
 
-    // MixinExtras
-    relocate("com.llamalad7.mixinextras", "gg.essential.lib.mixinextras")
+    // MixinExtras (note: `gg.essential.lib.mixinextras` package is taken by our public relocated version)
+    relocate("com.llamalad7.mixinextras", "gg.essential.lib.internal.mixinextras")
 }
 
 tasks.processResources {

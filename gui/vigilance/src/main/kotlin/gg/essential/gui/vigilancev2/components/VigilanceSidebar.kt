@@ -16,7 +16,8 @@ import gg.essential.elementa.dsl.pixels
 import gg.essential.gui.elementa.state.v2.ListState
 import gg.essential.gui.elementa.state.v2.MutableState
 import gg.essential.gui.layoutdsl.*
-import gg.essential.gui.vigilancev2.Category
+import gg.essential.gui.vigilancev2.CategoryPage
+import gg.essential.gui.vigilancev2.Page
 import gg.essential.gui.vigilancev2.palette.VigilancePalette
 import gg.essential.util.scrollGradient
 
@@ -31,8 +32,9 @@ const val sidebarItemPadding = 7f
 
 fun LayoutScope.vigilanceSidebar(
     modifier: Modifier = Modifier,
-    categories: ListState<Category>,
-    currentCategoryName: MutableState<String>,
+    categoryPages: ListState<CategoryPage>,
+    customPageGroups: ListState<List<Page>>,
+    currentPage: MutableState<Page>,
     searchState: MutableState<String>,
     customSections: List<LayoutScope.() -> Unit> = emptyList(),
 ): ScrollComponent {
@@ -40,12 +42,25 @@ fun LayoutScope.vigilanceSidebar(
         box(Modifier.fillWidth().childBasedHeight(sidebarPadding).alignVertical(Alignment.Start)) {
             column(Modifier.fillWidth(), Arrangement.spacedBy(sidebarPadding)) {
                 sidebarSection {
-                    forEach(categories, cache = true) { category ->
-                        categoryLabel(
-                            category,
-                            currentCategoryName,
+                    forEach(categoryPages, cache = true) { page ->
+                        pageLabel(
+                            page,
+                            currentPage,
                             Modifier.onLeftClick { searchState.set("") }
                         )
+                    }
+                }
+
+                forEach(customPageGroups) { customGroup ->
+                    divider()
+                    sidebarSection {
+                        customGroup.forEach { page ->
+                            pageLabel(
+                                page,
+                                currentPage,
+                                Modifier.onLeftClick { searchState.set("") }
+                            )
+                        }
                     }
                 }
 

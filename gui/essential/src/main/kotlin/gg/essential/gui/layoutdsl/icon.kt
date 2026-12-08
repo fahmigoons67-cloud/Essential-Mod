@@ -66,21 +66,32 @@ fun LayoutScope.worldIcon(
     modifier: Modifier = Modifier,
     worldIconBytes: State<Deferred<ByteArray?>?> = world.worldIconBytes,
 ) {
-    val worldIconState = worldIconBytes.asyncMap(coroutineScope) { deferredBytes ->
+    image(worldIconState(coroutineScope, world, worldIconBytes), modifier)
+}
+
+fun worldIconState(
+    coroutineScope: CoroutineScope,
+    world: WorldManager,
+    worldIconBytes: State<Deferred<ByteArray?>?> = world.worldIconBytes,
+) = worldIconState(coroutineScope, world.name.getUntracked(), worldIconBytes)
+
+private fun worldIconState(
+    coroutineScope: CoroutineScope,
+    name: String?,
+    worldIconBytes: State<Deferred<ByteArray?>?>,
+) = worldIconBytes.asyncMap(coroutineScope) { deferredBytes ->
         deferredBytes?.await()?.let { bytes ->
             try {
                 loadUIImage(withContext(Dispatchers.Default) {
                     ImageIO.read(ByteArrayInputStream(bytes))
                 }).toImageFactory()
             } catch (e: IOException) {
-                LOGGER.warn("Failed to parse icon.png for world ${world.name.getUntracked()}", e)
+                LOGGER.warn("Failed to parse icon.png for world $name", e)
                 null
             }
         }
     }.letState { it ?: EssentialPalette.PACK_128X }
 
-    image(worldIconState, modifier)
-}
 
 @Suppress("unused")
 private val init = run {

@@ -47,6 +47,5 @@ class FadeInTransition @JvmOverloads constructor(
 
     override fun afterTransition() {
         boundComponent.removeEffect(effect)
-        effect.cleanup()
     }
 }

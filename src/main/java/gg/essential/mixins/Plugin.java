@@ -125,6 +125,15 @@ public class Plugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         MixinExtrasBootstrap.init();
+        //#if FABRIC && MC < 26.3 || FORGELIKE && MC < 1.21.11
+        try {
+            Class.forName("gg.essential.lib.mixinextras.MixinExtrasBootstrap")
+                .getDeclaredMethod("init")
+                .invoke(null);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+        //#endif
 
         MixinUtils.registerInjectionPoint(AfterInvokeInInit.class);
         MixinUtils.registerInjectionPoint(BeforeConstantInInit.class);
@@ -226,6 +235,27 @@ public class Plugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("Mixin_FancyMainMenu_2_14_10_GuiDrawScreenEvent_Pre") && !hasClass("de.keksuccino.fancymenu.events.ScreenBackgroundRenderedEvent")) {
             return false;
         }
+
+        //#if NEOFORGE && MC <= 1.21.4
+        //$$ if (mixinClassName.contains("Mixin_RevertRegistryCME_")) {
+        //$$     boolean isNeoPre1934 = testClass("net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl", clazz -> {
+        //$$         for (MethodNode method : clazz.methods) {
+        //$$             if (!method.name.equals("onDisconnect")) continue;
+        //$$             for (var insn : method.instructions) {
+        //$$                 if (!(insn instanceof org.objectweb.asm.tree.MethodInsnNode methodInsn)) continue;
+        //$$                 if ("revertToFrozen".equals(methodInsn.name)) {
+        //$$                     return true;
+        //$$                 }
+        //$$             }
+        //$$         }
+        //$$         return false;
+        //$$     });
+        //$$     boolean isMixinPre1934 = mixinClassName.endsWith("_NeoForgePrePR1934")
+        //$$         || mixinClassName.endsWith("_WaitForClient")
+        //$$         || mixinClassName.endsWith("_SignalClientReady");
+        //$$     return isMixinPre1934 == isNeoPre1934;
+        //$$ }
+        //#endif
 
         // Patcher has this fix too, and applying it twice would break it again
         if (mixinClassName.contains("Mixin_FixSelfieNameplateOrientation") && hasClass("club.sk1er.patcher.Patcher")) {

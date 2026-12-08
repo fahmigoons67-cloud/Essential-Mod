@@ -79,6 +79,7 @@ import gg.essential.gui.layoutdsl.box
 import gg.essential.gui.layoutdsl.childBasedHeight
 import gg.essential.gui.layoutdsl.childBasedMaxHeight
 import gg.essential.gui.layoutdsl.childBasedMaxWidth
+import gg.essential.gui.layoutdsl.childBasedWidth
 import gg.essential.gui.layoutdsl.color
 import gg.essential.gui.layoutdsl.column
 import gg.essential.gui.layoutdsl.detachedLayout
@@ -123,6 +124,7 @@ import gg.essential.gui.util.getTag
 import gg.essential.gui.util.hoverScopeV2
 import gg.essential.gui.util.hoveredStateV2
 import gg.essential.gui.util.makeHoverScope
+import gg.essential.gui.wardrobe.components.infoIcon
 import gg.essential.sps.CWGameRule
 import gg.essential.sps.ResourcePackName
 import gg.essential.sps.WorldDifficulty
@@ -334,10 +336,18 @@ class WorldHostingModal(
         }
     }
 
-    private fun LayoutScope.setting(name: String, content: LayoutScope.() -> Unit) {
+    private fun LayoutScope.setting(name:String, content: LayoutScope.() -> Unit) =
+        setting(name, null, content)
+
+    private fun LayoutScope.setting(name: String, info: String?, content: LayoutScope.() -> Unit) {
         box(Modifier.fillWidth().height(27f).color(EssentialPalette.COMPONENT_BACKGROUND)) {
             row(Modifier.fillWidth(padding = 6f).height(17f), Arrangement.SpaceBetween) {
-                text(name, Modifier.shadow(Color.BLACK).alignVertical(Alignment.Center(true)))
+                row(Modifier.childBasedWidth().fillHeight(), Arrangement.spacedBy(5f)) {
+                    text(name, Modifier.shadow(Color.BLACK).alignVertical(Alignment.Center(true)))
+                    if (info != null) {
+                        infoIcon(info, wrapAtWidth = 178f)
+                    }
+                }
                 content()
             }
         }
@@ -1009,7 +1019,7 @@ class WorldHostingModal(
         val friends = socialStates.relationships.friends.mapList { list ->
             list.filter { !socialStates.isSuspended(it)() && it !in worldManager.members() }
         }
-        val addedUsers = selectPlayersModal(title, friends) ?: throw CancellationException()
+        val addedUsers = selectPlayersModal(title, "Add members", friends) ?: throw CancellationException()
 
         worldManager.updateLocalWorldInfo { it.copy(invited = it.invited + addedUsers) }
     }

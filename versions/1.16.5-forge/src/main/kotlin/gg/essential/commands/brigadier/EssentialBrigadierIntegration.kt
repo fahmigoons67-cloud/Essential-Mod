@@ -24,7 +24,12 @@ import gg.essential.commands.EssentialCommandRegistry
 import gg.essential.commands.engine.CommandParser
 import gg.essential.commands.engine.CommandParser.params
 import gg.essential.util.textLiteral
+
+//#if MC >= 26.4
+//$$ typealias ClientSuggestionProvider = net.minecraft.commands.suggestions.SuggestionContext
+//#else
 import net.minecraft.client.multiplayer.ClientSuggestionProvider
+//#endif
 
 object EssentialBrigadierIntegration {
     fun addCommands(target: CommandDispatcher<ClientSuggestionProvider>) {

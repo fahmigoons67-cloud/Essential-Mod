@@ -103,8 +103,6 @@ class CoinsPurchaseModal private constructor( // private constructor to ensure c
                 val colorBackgroundHover = if (bundle.isHighlighted || bundle.isSpecificAmount) EssentialPalette.COINS_BLUE_BACKGROUND_HOVER else EssentialPalette.LIGHTEST_BACKGROUND
                 val colorPriceBackground = if (bundle.isHighlighted || bundle.isSpecificAmount) EssentialPalette.COINS_BLUE_PRICE_BACKGROUND else EssentialPalette.LIGHTEST_BACKGROUND
                 val colorPriceBackgroundHover = if (bundle.isHighlighted || bundle.isSpecificAmount) EssentialPalette.COINS_BLUE_PRICE_BACKGROUND_HOVER else EssentialPalette.SCROLLBAR
-                val extraCoins = ((bundle.extraPercent.toDouble() / (bundle.extraPercent.toDouble() + 100.0)) * bundle.numberOfCoins.toDouble()).toInt()
-                val coinsWithExtraRemoved = bundle.numberOfCoins - extraCoins
 
                 box(Modifier.width(112f).height(168f).color(colorBackground).hoverColor(colorBackgroundHover).shadow().hoverScope()) {
                     box(Modifier.alignVertical(Alignment.Start(padding = 19f))) {
@@ -117,13 +115,13 @@ class CoinsPurchaseModal private constructor( // private constructor to ensure c
                         }
                     }
                     column(Modifier.fillWidth().alignVertical(Alignment.End)) {
-                        coinsText(coinsWithExtraRemoved)
-                        if (extraCoins > 0) {
+                        coinsText(bundle.coinsWithExtraRemoved)
+                        if (bundle.extraCoins > 0) {
                             spacer(height = 4f)
                             row {
                                 text("Bonus! ", Modifier.color(EssentialPalette.BONUS_COINS_COLOR).shadow(EssentialPalette.TEXT_SHADOW))
                                 text("+", Modifier.shadow(EssentialPalette.TEXT_SHADOW))
-                                coinsText(extraCoins)
+                                coinsText(bundle.extraCoins)
                             }
                         }
                         spacer(height = 8f)

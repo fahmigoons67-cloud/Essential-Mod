@@ -33,6 +33,7 @@ public class Mixin_SkipLanScanningEntryForCustomTabs {
     @WrapWithCondition(method = "updateEntries", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/multiplayer/MultiplayerServerListWidget;addEntry(Lnet/minecraft/client/gui/widget/EntryListWidget$Entry;)I"))
     private boolean shouldKeepScanEntry(MultiplayerServerListWidget instance, @Coerce Element entry) {
     //#endif
+
         if (!EssentialConfig.INSTANCE.getEssentialEnabled()) return true;
         if (this.scanningEntry != entry) {
             return true;

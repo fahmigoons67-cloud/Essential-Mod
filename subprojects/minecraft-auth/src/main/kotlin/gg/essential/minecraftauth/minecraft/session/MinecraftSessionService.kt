@@ -43,7 +43,7 @@ object MinecraftSessionService {
      *
      * @returns The response code from the HTTP request.
      */
-    fun joinServer(accessToken: String, uuid: UUID, serverId: String) {
+    suspend fun joinServer(accessToken: String, uuid: UUID, serverId: String) {
         val request = JoinServerRequest(accessToken, uuid.toString().replace("-", ""), serverId)
         val (status, content) = Request.Builder().url(JOIN_URI)
             .requestBodyContainsSecrets()

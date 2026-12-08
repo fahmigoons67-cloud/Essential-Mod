@@ -7,4 +7,4 @@ net.minecraft.client.gui.Gui __new__
 net.minecraft.client.gui.Gui hud:Lnet/minecraft/client/gui/Hud; net.minecraft.client.Minecraft gui
 net.minecraft.client.renderer.feature.NameTagFeatureRenderer$Submit net.minecraft.client.renderer.SubmitNodeStorage$NameTagSubmit
 gg.essential.util.VertexConsumerProvider net.minecraft.client.renderer.MultiBufferSource
-net.minecraft.client.gui.screens.PauseScreen lambda$createPauseMenu$11() lambda$createPauseMenu$7()
+net.minecraft.client.gui.screens.PauseScreen lambda$createPauseMenu$12() lambda$createPauseMenu$7()

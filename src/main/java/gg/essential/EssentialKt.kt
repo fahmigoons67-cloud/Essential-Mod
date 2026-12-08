@@ -12,8 +12,14 @@
 package gg.essential
 
 import gg.essential.config.EssentialConfig
+import gg.essential.gui.account.factory.MicrosoftAccountSessionFactory
+import gg.essential.util.Game
 import gg.essential.util.takeOwnershipOfHarFileLoggerJob
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 
@@ -52,6 +58,13 @@ abstract class EssentialKt {
         }
 
         EssentialConfig.save()
+    }
+
+    protected fun refreshRefreshTokensIfNecessary(factory: MicrosoftAccountSessionFactory) {
+        @OptIn(DelicateCoroutinesApi::class) // FIXME find better scope
+        GlobalScope.launch(Dispatchers.Game.immediate) {
+            factory.refreshRefreshTokensIfNecessary()
+        }
     }
 
     companion object {

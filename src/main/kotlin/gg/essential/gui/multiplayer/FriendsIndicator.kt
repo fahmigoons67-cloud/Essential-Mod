@@ -81,10 +81,9 @@ class FriendsIndicator(val server: ServerData) {
         mouseY: Int,
         populationInfoText: Int,
     ): String? {
-        if (!EssentialConfig.essentialEnabled) return null
+        if (!needsToDraw()) return null
 
         val entries = friends.getUntracked()
-        if (entries.isEmpty()) return null
 
         // Figure out the space available for head icons
         val serverNameEndPos = x + 32 + 2 + UMinecraft.getFontRenderer().getStringWidth(server.serverName) + 16

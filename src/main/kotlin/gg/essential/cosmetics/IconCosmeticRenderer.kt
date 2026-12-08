@@ -33,6 +33,10 @@ import net.minecraft.util.ResourceLocation
 import org.lwjgl.opengl.GL11
 import java.util.UUID
 
+//#if MC >= 26.4
+//$$ import net.minecraft.client.gui.GuiPipeline
+//#endif
+
 //#if MC>=12106
 //$$ import net.minecraft.client.gl.RenderPipelines
 //$$ import kotlin.math.roundToInt
@@ -309,7 +313,11 @@ object IconCosmeticRenderer {
         //$$ drawContext.mc.matrices.pushMatrix()
         //$$ drawContext.mc.matrices.scale(1 / scale, 1 / scale)
         //$$ drawContext.mc.drawTexture(
-        //$$     RenderPipelines.GUI_TEXTURED,
+            //#if MC >= 26.4
+            //$$ GuiPipeline.TEXTURED,
+            //#else
+            //$$ RenderPipelines.GUI_TEXTURED,
+            //#endif
         //$$     texture,
         //$$     /* x */ ((centreX - width / 2) * scale).roundToInt(),
         //$$     /* y */ ((centreY - height / 2) * scale).roundToInt(),

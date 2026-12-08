@@ -116,6 +116,8 @@ interface GuiEssentialPlatform {
 
     fun <T> unregisterEventBusListener(cls: Class<T>, listener: (T) -> Unit)
 
+    suspend fun awaitRenderTickEventFinal()
+
     val essentialBaseDir: Path
     val mcBaseDir: Path
     val config: Config

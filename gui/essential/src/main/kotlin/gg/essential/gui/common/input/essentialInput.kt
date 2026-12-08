@@ -22,8 +22,7 @@ import gg.essential.gui.elementa.state.v2.*
 import gg.essential.gui.elementa.state.v2.combinators.*
 import gg.essential.gui.image.ImageFactory
 import gg.essential.gui.layoutdsl.*
-import gg.essential.gui.util.hoverScope
-import gg.essential.util.*
+import gg.essential.gui.util.hoverScopeV2
 import gg.essential.vigilance.utils.onLeftClick
 import java.awt.Color
 import java.time.Instant
@@ -255,10 +254,10 @@ fun LayoutScope.essentialInput(
     iconAndInputPadding: Float = 6f,
     inputModifier: Modifier = Modifier,
 ) {
-    val errorState = errorMessageState.map { it != null }
+    val errorState = memo { errorMessageState() != null }
 
     val inputFocusedState = mutableStateOf(false)
-    val inputHoveredState = input.hoverScope().toV2()
+    val inputHoveredState = input.hoverScopeV2()
     val outlineColorState = State {
         when {
             errorState() -> outlineErrorColor
@@ -298,8 +297,12 @@ fun LayoutScope.essentialInput(
                     gradient(Modifier.fillParent())
                     icon(
                         EssentialPalette.ROUND_WARNING_7X,
-                        Modifier.alignHorizontal(Alignment.End(4f)).color(errorColor).shadow(errorShadowColor),
-                    ).bindHoverEssentialTooltip(errorMessageState.map { it ?: "" }.toV1(stateScope), EssentialTooltip.Position.ABOVE, wrapAtWidth = 150f)
+                        Modifier.alignHorizontal(Alignment.End(4f))
+                            .color(errorColor)
+                            .shadow(errorShadowColor)
+                            .hoverScope()
+                            .hoverTooltip(errorMessageState.letState { it ?: "" }, position = EssentialTooltip.Position.ABOVE, wrapAtWidth =  150f),
+                    )
                 }
             }
 

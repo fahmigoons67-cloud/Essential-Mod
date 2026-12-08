@@ -103,7 +103,7 @@ class TintVanillaButtonsEffect {
             val drawnPageTexture = renderGuiRenderStateToTexture(guiRenderState) // the expensive part, only called once per page
 
             val randomRect = placedRects.first()
-            val averageCol = averageButtonColor(drawnPageTexture, randomRect.x, randomRect.y, randomRect.width, randomRect.height)
+            val averageCol = averageButtonColor(drawnPageTexture.uc, randomRect.x, randomRect.y, randomRect.width, randomRect.height)
 
             if (averageCol == null) {
                 drawnPageTexture.close()

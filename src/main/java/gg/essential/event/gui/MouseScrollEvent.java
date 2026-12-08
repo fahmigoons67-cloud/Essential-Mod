@@ -16,17 +16,23 @@ import net.minecraft.client.gui.GuiScreen;
 import org.jetbrains.annotations.Nullable;
 
 public class MouseScrollEvent extends CancellableEvent {
-    private final double amount;
+    private final double amountVertical;
+    private final double amountHorizontal;
     @Nullable
     private final GuiScreen screen;
 
-    public MouseScrollEvent(double amount, @Nullable GuiScreen screen) {
-        this.amount = amount;
+    public MouseScrollEvent(double amountVertical, double amountHorizontal, @Nullable GuiScreen screen) {
+        this.amountVertical = amountVertical;
+        this.amountHorizontal = amountHorizontal;
         this.screen = screen;
     }
 
-    public double getAmount() {
-        return amount;
+    public double getAmountVertical() {
+        return amountVertical;
+    }
+
+    public double getAmountHorizontal() {
+        return amountHorizontal;
     }
 
     @Nullable

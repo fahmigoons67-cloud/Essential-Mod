@@ -23,13 +23,12 @@ import gg.essential.universal.UGraphics
 import gg.essential.universal.UMatrixStack
 import gg.essential.universal.UMinecraft.getMinecraft
 import gg.essential.universal.render.UGpuFormat
+import gg.essential.universal.render.UGpuTexture
 import gg.essential.universal.shader.BlendState
 import gg.essential.universal.utils.ReleasedDynamicTexture
 import gg.essential.universal.vertex.UVertexConsumer
 import gg.essential.util.OptiFineAccessor
-import gg.essential.util.UnownedGpuTextureImpl
 import gg.essential.util.identifier
-import gg.essential.util.image.GpuTexture
 import net.minecraft.client.renderer.GlStateManager
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats
 import net.minecraft.util.ResourceLocation
@@ -37,6 +36,12 @@ import org.lwjgl.opengl.GL11
 import java.io.ByteArrayInputStream
 import gg.essential.model.util.UMatrixStack as CMatrixStack
 import gg.essential.model.util.UVertexConsumer as CVertexConsumer
+
+//#if MC >= 26.4
+//$$ import net.minecraft.client.renderer.RenderPassLayouts
+//$$ import net.minecraft.client.renderer.texture.ExternalTextureProvider
+//$$ import net.minecraft.client.renderer.texture.TextureResources
+//#endif
 
 //#if MC >= 26.3
 //$$ import com.mojang.renderpearl.api.textures.GpuTextureView
@@ -53,10 +58,6 @@ import gg.essential.model.util.UVertexConsumer as CVertexConsumer
 
 //#if MC>=12109
 //$$ import net.minecraft.client.render.command.OrderedRenderCommandQueue
-//#endif
-
-//#if MC>=12105
-//$$ import net.minecraft.client.texture.GlTexture
 //#endif
 
 //#if FABRIC && MC >= 1.21.5
@@ -99,22 +100,26 @@ object MinecraftRenderBackend : RenderBackend {
 
     override fun blitTexture(dst: RenderBackend.Texture, ops: Iterable<RenderBackend.BlitOp>) {
         val textureManager = getMinecraft().textureManager
-        fun RenderBackend.Texture.gpuTexture(): UnownedGpuTextureImpl {
+        fun RenderBackend.Texture.gpuTexture(): UGpuTexture {
             val mcTexture = textureManager.getTexture((this as MinecraftTexture).identifier)!!
             //#if MC >= 1.21.6
-            //$$ val textureView = UGraphics.getPlatformAdapter().textureView(mcTexture.glTextureView)
-            //#else
-            //#if MC >= 1.21.5
+            //$$ val texture = UGraphics.getPlatformAdapter().textureView(mcTexture.glTextureView).texture
+            //#elseif MC >= 1.21.5
             //$$ val texture = UGraphics.getPlatformAdapter().texture(mcTexture.glTexture)
             //#else
             val texture = UGraphics.getPlatformAdapter().texture(mcTexture.glTextureId, UGpuFormat.DEFAULT_RGBA, width, height, 1)
             //#endif
-            val textureView = UGraphics.getDevice().createTextureView(texture)
-            //#endif
-            return UnownedGpuTextureImpl(GpuTexture.Format.RGBA8, textureView)
+            return texture
         }
 
-        dst.gpuTexture().copyFrom(ops.map { GpuTexture.CopyOp(it.src.gpuTexture(), it.srcX, it.srcY, it.destX, it.destY, it.width, it.height) })
+        val device = UGraphics.getDevice()
+        for ((src, srcX, srcY, destX, destY, width, height) in ops) {
+            device.copyTextureToTexture(
+                src.gpuTexture(), srcX, srcY, 0, 0,
+                dst.gpuTexture(), destX, destY, 0, 0,
+                width, height,
+            )
+        }
     }
 
     //#if MC>=12104
@@ -377,7 +382,14 @@ object MinecraftRenderBackend : RenderBackend {
 
         override val identifier: ResourceLocation by lazy {
             registeredTextures[identifier]?.let { deleteTexture(it) }
+            //#if MC >= 26.4
+            //$$ getMinecraft().textureManager.registerProvider(
+            //$$     identifier,
+            //$$     ExternalTextureProvider(TextureResources(texture.textureView().texture(), texture.textureView(), texture.sampler()))
+            //$$ )
+            //#else
             getMinecraft().textureManager.loadTexture(identifier, texture)
+            //#endif
             registeredTextures[identifier] = this
             identifier
         }
@@ -495,6 +507,9 @@ object MinecraftRenderBackend : RenderBackend {
             //$$ dispatcher.prepareFrame(submitNodeStorage).use { frame ->
             //$$     RenderSystem.getDevice().createCommandEncoder().createRenderPass(
             //$$         { "Cosmetics" },
+                    //#if MC >= 26.4
+                    //$$ if (outputDepthTexture != null) RenderPassLayouts.COLOR_DEPTH else RenderPassLayouts.COLOR_ONLY,
+                    //#endif
             //$$         outputColorTexture!!,
             //$$         java.util.Optional.empty(),
             //$$         outputDepthTexture,

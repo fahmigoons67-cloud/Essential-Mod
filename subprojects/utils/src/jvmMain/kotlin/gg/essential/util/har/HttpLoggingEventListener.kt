@@ -216,7 +216,11 @@ class HttpLoggingEventListener(
 
     override fun callFailed(call: Call, ioe: IOException) {
         if (shouldLogToConsole()) {
-            consoleLogger.error("[$id] -> ", ioe)
+            if (call.isCanceled()) {
+                consoleLogger.info("[$id] call cancelled")
+            } else {
+                consoleLogger.error("[$id] -> ", ioe)
+            }
         }
 
         log(
@@ -268,8 +272,7 @@ class HttpLoggingEventListener(
                     val name = headers.name(i)
                     val value = headers.value(i)
                     name to when (name) {
-                        "Authorization",
-                        "X-Token" -> value.redact()
+                        "Authorization" -> value.redact()
                         else -> value
                     }
                 }

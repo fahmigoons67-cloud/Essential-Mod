@@ -13,19 +13,14 @@ package gg.essential;
 
 import com.google.common.net.InetAddresses;
 import gg.essential.api.EssentialAPI;
-import gg.essential.api.gui.EssentialComponentFactory;
 import gg.essential.commands.EssentialCommandRegistry;
 import gg.essential.compatibility.vanilla.difficulty.Net;
 import gg.essential.config.AccessedViaReflection;
 import gg.essential.config.EssentialConfig;
-import gg.essential.config.EssentialConfigApiImpl;
 import gg.essential.config.McEssentialConfig;
 import gg.essential.cosmetics.IngameEquippedOutfitsUpdateDispatcher;
 import gg.essential.cosmetics.PlayerWearableManager;
 import gg.essential.cosmetics.events.CosmeticEventEmitter;
-import gg.essential.data.OnboardingData;
-import gg.essential.elementa.components.image.FileImageCache;
-import gg.essential.elementa.components.image.ImageCache;
 import gg.essential.elementa.effects.StencilEffect;
 import gg.essential.elementa.font.ElementaFonts;
 import gg.essential.event.EventHandler;
@@ -38,7 +33,6 @@ import gg.essential.event.render.RenderTickEvent;
 import gg.essential.forge.EssentialForgeMod;
 import gg.essential.gui.EssentialPalette;
 import gg.essential.gui.account.factory.*;
-import gg.essential.gui.api.ComponentFactory;
 import gg.essential.gui.common.UI3DPlayer;
 import gg.essential.gui.elementa.state.v2.MutableState;
 import gg.essential.gui.elementa.state.v2.ReferenceHolderImpl;
@@ -53,6 +47,8 @@ import gg.essential.handlers.discord.DiscordIntegration;
 import gg.essential.key.EssentialKeybindingRegistry;
 import gg.essential.lib.gson.Gson;
 import gg.essential.lib.gson.GsonBuilder;
+import gg.essential.mod.apiimpl.DIApiImpl;
+import gg.essential.mod.apiimpl.MinecraftUtilsApiImpl;
 import gg.essential.network.connectionmanager.ConnectionManager;
 import gg.essential.network.connectionmanager.McGameStates;
 import gg.essential.network.connectionmanager.skins.PlayerSkinLookup;
@@ -76,11 +72,8 @@ import me.kbrewster.eventbus.invokers.InvokerType;
 import me.kbrewster.eventbus.invokers.LMFInvoker;
 import me.kbrewster.eventbus.invokers.ReflectionInvoker;
 import net.minecraft.client.resources.SimpleReloadableResourceManager;
-import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.apache.logging.log4j.core.LoggerContext;
-import org.apache.logging.log4j.core.config.Configuration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -93,7 +86,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 //#if MC == 26.2
 //$$ import org.lwjgl.opengl.ARBClipControl;
@@ -116,7 +108,7 @@ import net.minecraftforge.fml.common.ModContainer;
 
 import static gg.essential.gui.elementa.state.v2.StateKt.mutableStateOf;
 
-public class Essential extends EssentialKt implements EssentialAPI {
+public class Essential extends EssentialKt {
     public static final String MODID = "essential";
     public static final String NAME = "Essential";
     public static final String VERSION = "1.0.0";
@@ -130,12 +122,6 @@ public class Essential extends EssentialKt implements EssentialAPI {
     private static boolean getInstanceIsLocked = false;
 
     static {
-        if (MinecraftUtils.INSTANCE.isDevelopment()) {
-            LoggerContext ctx = (LoggerContext) LogManager.getContext(false);
-            Configuration conf = ctx.getConfiguration();
-            conf.getLoggerConfig("Essential Logger - Debug").setLevel(Level.ALL);
-            ctx.updateLoggers(conf);
-        }
 
         dispatchIndependentStaticInitializers();
     }
@@ -162,7 +148,6 @@ public class Essential extends EssentialKt implements EssentialAPI {
     private final McSharedResourcePacksManager sharedResourcePacksManager = new McSharedResourcePacksManager(worldsManager, integratedServerManager);
     private final McLocalResourcePackIndex mcLocalResourcePackIndex = new McLocalResourcePackIndex(baseDir.toPath());
     private final List<SessionFactory> sessionFactories = new ArrayList<>();
-    private ImageCache imageCache;
 
     private PlayerWearableManager playerWearableManager;
     private final MojangSkinManager skinManager = new McMojangSkinManager();
@@ -240,7 +225,7 @@ public class Essential extends EssentialKt implements EssentialAPI {
 
     @Subscribe
     public void preinit(PreInitializationEvent event) {
-        DI.INSTANCE.startDI();
+        DIApiImpl.INSTANCE.startDI();
 
         EssentialConfig config = EssentialConfig.INSTANCE;
         config.initialize(new File(baseDir, "config.toml"));
@@ -350,7 +335,6 @@ public class Essential extends EssentialKt implements EssentialAPI {
         createStacktraceDeobfuscator();
         //#endif
 
-        imageCache = new FileImageCache(new File(getBaseDir(), "image-cache"), 1, TimeUnit.HOURS, true);
         PlayerSkinLookup.INSTANCE.loadCache(getBaseDir().toPath().resolve("cache"));
 
         EVENT_BUS.register(EssentialCommandRegistry.INSTANCE);
@@ -358,7 +342,7 @@ public class Essential extends EssentialKt implements EssentialAPI {
         getKeybindingRegistry().refreshBinds(); // config is ready now, time to refresh which bindings we actually want
         registerListener(getKeybindingRegistry());
         registerListenerRequiresEssential(new NetworkSubscriptionStateHandler());
-        registerListener(MinecraftUtils.INSTANCE);
+        registerListener(MinecraftUtilsApiImpl.INSTANCE);
         registerListenerRequiresEssential(new ServerStatusHandler());
         registerListener(GuiUtil.INSTANCE);
         registerListener(new PauseMenuDisplay());
@@ -465,7 +449,7 @@ public class Essential extends EssentialKt implements EssentialAPI {
             Path savePath = MagicPathsKt.getGlobalEssentialDirectory().resolve("microsoft_accounts.json");
             Path oldSavePath = baseDir.toPath().resolve("microsoft_accounts.json");
             final MicrosoftAccountSessionFactory microsoftAccountSessionFactory = new MicrosoftAccountSessionFactory(savePath, oldSavePath);
-            Multithreading.runAsync(microsoftAccountSessionFactory::refreshRefreshTokensIfNecessary);
+            refreshRefreshTokensIfNecessary(microsoftAccountSessionFactory);
             sessionFactories.add(microsoftAccountSessionFactory);
             // Official launcher factories are disabled for now because apparently having accounts listed which you
             // cannot use without log in is too confusing.
@@ -546,15 +530,6 @@ public class Essential extends EssentialKt implements EssentialAPI {
             .invalidateProfile();
     }
 
-    /**
-     * Called when ESSENTIAL_DEBUG_KEY is pressed.
-     *
-     * @see EssentialKeybindingRegistry
-     */
-    public void debugKeyFunction() {
-        // gg.essential.gui.notification.ExampleKt.sendTestNotifications();
-    }
-
     public List<SessionFactory> getSessionFactories() {
         return sessionFactories;
     }
@@ -565,79 +540,6 @@ public class Essential extends EssentialKt implements EssentialAPI {
 
     public Lwjgl3Loader getLwjgl3() {
         return lwjgl3;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.commands.CommandRegistry commandRegistry() {
-        return EssentialCommandRegistry.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.DI di() {
-        return DI.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.gui.Notifications notifications() {
-        return Notifications.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.config.EssentialConfig config() {
-        return EssentialConfigApiImpl.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.utils.GuiUtil guiUtil() {
-        return GuiUtil.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.utils.MinecraftUtils minecraftUtil() {
-        return MinecraftUtils.INSTANCE;
-    }
-
-
-    @NotNull
-    @Override
-    public gg.essential.api.utils.ShutdownHookUtil shutdownHookUtil() {
-        return ShutdownHook.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public ImageCache imageCache() {
-        return imageCache;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.utils.TrustedHostsUtil trustedHostsUtil() {
-        return TrustedHostsUtil.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public EssentialComponentFactory componentFactory() {
-        return ComponentFactory.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.utils.mojang.MojangAPI mojangAPI() {
-        return MojangAPI.INSTANCE;
-    }
-
-    @NotNull
-    @Override
-    public gg.essential.api.data.OnboardingData onboardingData() {
-        return OnboardingData.INSTANCE;
     }
 
     public CosmeticEventEmitter getCosmeticEventEmitter() {

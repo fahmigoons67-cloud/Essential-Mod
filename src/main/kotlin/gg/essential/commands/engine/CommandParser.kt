@@ -17,6 +17,7 @@ import gg.essential.util.*
 import gg.essential.api.commands.*
 import gg.essential.commands.api.ArgumentQueueImpl
 import gg.essential.commands.api.WhitespaceSensitiveArgumentQueue
+import gg.essential.universal.UChat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,7 +71,7 @@ object CommandParser {
                 is Failure -> {
                     queue.undo()
                     // TODO: Print argument specific usage info?
-                    MinecraftUtils.sendMessage("", "${ChatColor.RED}Usage: ${getHandlerUsage(command, handler)}")
+                    UChat.chat("${ChatColor.RED}Usage: ${getHandlerUsage(command, handler)}")
                     return
                 }
             }
@@ -79,7 +80,7 @@ object CommandParser {
         }.toTypedArray()
 
         if (!queue.isEmpty()) {
-            MinecraftUtils.sendMessage("", "${ChatColor.RED}Usage: ${getHandlerUsage(command, handler)}")
+            UChat.chat("${ChatColor.RED}Usage: ${getHandlerUsage(command, handler)}")
             return
         }
 
@@ -90,7 +91,7 @@ object CommandParser {
                     kotlinFunction.callSuspend(command, *parsedParams)
                 } catch (e: Throwable) {
                     Essential.logger.error("Error executing command handler:", e)
-                    MinecraftUtils.sendMessage("", "${ChatColor.RED}Unhandled error: ${e.cause}")
+                    UChat.chat("${ChatColor.RED}Unhandled error: ${e.cause}")
                 }
             }
         } else {

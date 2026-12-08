@@ -14,18 +14,18 @@ package gg.essential.gui.multiplayer
 import gg.essential.Essential
 import gg.essential.config.EssentialConfig
 import gg.essential.connectionmanager.common.enums.ActivityType
+import gg.essential.connectionmanager.common.model.serverdiscovery.Server
 import gg.essential.connectionmanager.common.packet.telemetry.ClientTelemetryPacket
+import gg.essential.mixins.ext.client.gui.SelectionListWithDividers
+import gg.essential.mixins.ext.client.gui.essential
 import gg.essential.mixins.ext.client.gui.ext
+import gg.essential.mixins.ext.client.gui.setImpressionConsumer
 import gg.essential.mixins.ext.client.multiplayer.ext
 import gg.essential.mixins.ext.client.multiplayer.isTrusted
-import gg.essential.mixins.ext.client.multiplayer.recommendedVersion
+import gg.essential.mixins.ext.client.multiplayer.recommendedServerVersion
 import gg.essential.mixins.ext.client.multiplayer.showDownloadIcon
 import gg.essential.mixins.transformers.client.gui.ServerListEntryNormalAccessor
 import gg.essential.mixins.transformers.client.gui.ServerSelectionListAccessor
-import gg.essential.connectionmanager.common.model.serverdiscovery.Server
-import gg.essential.mixins.ext.client.gui.SelectionListWithDividers
-import gg.essential.mixins.ext.client.gui.essential
-import gg.essential.mixins.ext.client.gui.setImpressionConsumer
 import gg.essential.sps.SpsAddress
 import gg.essential.universal.UMinecraft
 import gg.essential.util.MinecraftUtils
@@ -38,7 +38,12 @@ import net.minecraft.client.gui.ServerSelectionList
 import net.minecraft.client.multiplayer.ServerData
 import java.util.*
 
+//#if MC >= 1.21.9
+//$$ import gg.essential.mixins.transformers.client.gui.ServerListEntryLanDetectedAccessor
+//#endif
+
 //#if MC>=11600
+//$$ import gg.essential.util.textLiteral
 //$$ import gg.essential.data.OnboardingData
 //#endif
 
@@ -55,17 +60,20 @@ class EssentialServerSelectionList(
     private val serverListLan
         get() = (serverSelectionList as ServerSelectionListAccessor).serverListLan
 
+    init {
+    }
+
     private fun getKnownServers() = (0 until owner.serverList.countServers()).associate {
         val data = owner.serverList.getServerData(it)
         connectionManager.knownServersManager.normalizeAddress(data.serverIP) to data
     }
 
-    fun isFavorite(serverData: ServerData): Boolean =
+    fun isFavoriteServer(serverData: ServerData): Boolean =
         getKnownServers().containsKey(
             connectionManager.knownServersManager.normalizeAddress(serverData.serverIP)
         )
 
-    fun addFavorite(serverData: ServerData) {
+    fun addFavoriteServer(serverData: ServerData) {
         sendFavoriteTelemetryPacket(serverData)
 
         //#if MC>=11900
@@ -172,7 +180,7 @@ class EssentialServerSelectionList(
             ).apply {
                 ext.isTrusted = false
                 ext.showDownloadIcon = !supported
-                ext.recommendedVersion = recommendedVersion
+                ext.recommendedServerVersion = recommendedVersion
                 resourceMode = ServerData.ServerResourceMode.ENABLED
             }
         }
@@ -222,7 +230,7 @@ class EssentialServerSelectionList(
         //#endif
     }
 
-    fun isDiscoverEmpty() = EssentialConfig.currentMultiplayerTab == 2 && serverListInternet.isEmpty()
+    fun isDiscoverEmpty() = (EssentialConfig.currentMultiplayerTab == 2 && serverListInternet.isEmpty())
 
     //#if MC>=11200
     private fun newEntry(serverData: ServerData) = ServerListEntryNormalAccessor.create(

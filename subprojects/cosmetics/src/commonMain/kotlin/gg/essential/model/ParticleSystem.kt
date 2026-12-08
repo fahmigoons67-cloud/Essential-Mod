@@ -65,7 +65,6 @@ import kotlin.math.absoluteValue
 import kotlin.math.sqrt
 import kotlin.random.Random
 import kotlin.random.nextInt
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -89,7 +88,6 @@ import kotlin.uuid.Uuid
  * source of time. This is so particles spawned by one cosmetic can play slightly faster so they can catch up with the
  * remote client that spawned them, similar to how cosmetic animations slowly catch up to be in sync as well.
  */
-@OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
 class ParticleSystem(
     private val random: Random,
     private val collisionProvider: CollisionProvider,

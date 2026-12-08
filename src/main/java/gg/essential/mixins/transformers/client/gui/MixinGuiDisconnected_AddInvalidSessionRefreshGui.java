@@ -13,6 +13,7 @@ package gg.essential.mixins.transformers.client.gui;
 
 import gg.essential.config.EssentialConfig;
 import gg.essential.gui.multiplayer.disconnect.InvalidSessionRefreshGui;
+import gg.essential.mixins.impl.client.gui.EssentialGuiScreenBeforeClose;
 import gg.essential.mixins.impl.client.gui.EssentialPostScreenDrawHook;
 import gg.essential.universal.UMatrixStack;
 import gg.essential.util.ServerConnectionUtil;
@@ -35,6 +36,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //$$ import net.minecraft.client.gui.DrawContext;
 //#endif
 
+//#if MC >= 1.21
+//$$ import net.minecraft.network.DisconnectionInfo;
+//#endif
+
 //#if MC<=11202
 import net.minecraft.client.renderer.GlStateManager;
 //#else
@@ -44,7 +49,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import static gg.essential.util.HelpersKt.textTranslatable;
 
 @Mixin(GuiDisconnected.class)
-public abstract class MixinGuiDisconnected_AddInvalidSessionRefreshGui extends GuiScreen implements EssentialPostScreenDrawHook {
+public abstract class MixinGuiDisconnected_AddInvalidSessionRefreshGui extends GuiScreen implements EssentialPostScreenDrawHook, EssentialGuiScreenBeforeClose {
 
     @Shadow @Final private GuiScreen parentScreen;
 
@@ -57,10 +62,16 @@ public abstract class MixinGuiDisconnected_AddInvalidSessionRefreshGui extends G
     //$$ }
     //#endif
 
-    @Inject(method = "<init>", at = @At("RETURN"))
-    //#if MC>=11602
+    //#if MC >= 1.21
+    //$$ // All other constructors delegate to this one; in particular the login handler uses the DisconnectionInfo one
+    //$$ @Inject(method = "<init>(Lnet/minecraft/client/gui/screen/Screen;Lnet/minecraft/text/Text;Lnet/minecraft/network/DisconnectionInfo;Lnet/minecraft/text/Text;)V", at = @At("RETURN"))
+    //$$ public void onConstructor(Screen parent, Text title, DisconnectionInfo info, Text buttonLabel, CallbackInfo ci) {
+    //$$     Text message = info.reason();
+    //#elseif MC>=11602
+    //$$ @Inject(method = "<init>", at = @At("RETURN"))
     //$$ public void onConstructor(Screen parent, ITextComponent reason, ITextComponent message, CallbackInfo ci) {
     //#else
+    @Inject(method = "<init>", at = @At("RETURN"))
     public void onConstructor(GuiScreen parent, String reason, ITextComponent message, CallbackInfo ci) {
     //#endif
         // Detect whether this screen shows the "invalid session" message
@@ -138,6 +149,13 @@ public abstract class MixinGuiDisconnected_AddInvalidSessionRefreshGui extends G
     //$$ }
     //#endif
     //#endif
+
+    @Override
+    public void essential$beforeClose() {
+        if (essentialGui == null) return;
+
+        essentialGui.onClosed();
+    }
 
     //#if MC<=11202
     @Inject(method = "actionPerformed", at = @At("HEAD"))

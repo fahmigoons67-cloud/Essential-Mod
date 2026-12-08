@@ -30,7 +30,6 @@ import gg.essential.gui.layoutdsl.alignHorizontal
 import gg.essential.gui.layoutdsl.layoutAsBox
 import gg.essential.gui.layoutdsl.text
 import gg.essential.gui.overlay.ModalManager
-import gg.essential.gui.screenshot.LocalScreenshot
 import gg.essential.gui.screenshot.constraints.AspectPreservingFillConstraint
 import gg.essential.gui.screenshot.editor.ScreenshotCanvas
 import gg.essential.gui.screenshot.editor.change.EditHistory
@@ -38,11 +37,19 @@ import gg.essential.gui.screenshot.providers.RegisteredTexture
 import gg.essential.gui.screenshot.providers.toSingleWindowRequest
 import gg.essential.network.connectionmanager.media.IScreenshotManager
 import gg.essential.universal.USound
+import gg.essential.util.Game
 import gg.essential.util.GuiEssentialPlatform.Companion.platform
 import gg.essential.util.centered
-import gg.essential.util.thenAcceptOnMainThread
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.future.asCompletableFuture
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.CompletableFuture
+import javax.imageio.ImageIO
 
 class EditViewComponent(
     isScreenOpen: State<Boolean>,
@@ -88,22 +95,21 @@ class EditViewComponent(
         .rebindEnabled(editHistory.hasChanges.toV1(this))
         .onActiveClick {
             USound.playButtonPress()
-            saveCurrentChanges()
+            @OptIn(DelicateCoroutinesApi::class) // TODO find a better scope
+            GlobalScope.launch(Dispatchers.Game) {
+                saveCurrentChanges()
+            }
         }.constrain {
             y = 10.pixels(alignOpposite = true)
             x = 10.pixels(alignOpposite = true)
         } childOf this
 
-    private fun saveCurrentChanges() {
+    private suspend fun saveCurrentChanges() {
         val source = (view.getUntracked() as? View.Edit)?.screenshot
         if (source != null) {
-            canvas.exportImage(
-                source = source,
-                screenshotManager = screenshotManager,
-                temp = false,
-            ).thenAcceptOnMainThread { file ->
-                view.set(View.Focus(LocalScreenshot(file.toPath())))
-            }
+            val newImage = canvas.exportImage(source)
+            val newScreenshotId = screenshotManager.handleScreenshotEdited(source, newImage)
+            view.set(View.Focus(newScreenshotId))
         }
     }
 
@@ -172,14 +178,18 @@ class EditViewComponent(
     /**
      * Exports the current edits to a temporary file
      */
+    @OptIn(DelicateCoroutinesApi::class) // TODO should be `suspend` instead of returning `CompletableFuture`
     fun exportEditImageToTempFile(): CompletableFuture<File>? {
         val source = (view.getUntracked() as? View.Edit)?.screenshot
         return if (source != null) {
-            canvas.exportImage(
-                source,
-                screenshotManager,
-                temp = true,
-            )
+            GlobalScope.async(Dispatchers.Game) {
+                val image = canvas.exportImage(source)
+                withContext(Dispatchers.IO) {
+                    val file = File.createTempFile("screenshot", null)
+                    ImageIO.write(image, "png", file)
+                    file
+                }
+            }.asCompletableFuture()
         } else {
             null
         }

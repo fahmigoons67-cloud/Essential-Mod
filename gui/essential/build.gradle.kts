@@ -33,6 +33,7 @@ dependencies {
     implementation(project(":lwjgl3"))
     implementation(project(":clipboard"))
     implementation(project(":minecraft-auth"))
+    implementation(project(":services"))
 
     // For NotificationBuilder
     compileOnly(project(":api:1.12.2-forge")) { isTransitive = false}

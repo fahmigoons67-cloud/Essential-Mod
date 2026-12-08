@@ -32,12 +32,14 @@ interface MinecraftUtils {
      * Queues a message to be displayed to the player in chat, client-side only. The input message is also
      * translated/formatted with minecraft internationalization utility, I18n.
      */
+    @Deprecated("Prefixes the message with `[Essential]` and so should not be used outside of Essential. Use `UChat.chat` instead. For use from Essential, use the internal MinecraftUtils class.")
     fun sendChatMessageAndFormat(message: String)
 
     /**
      * Queues a message to be displayed to the player in chat, client-side only. The input message is also
      * translated/formatted with minecraft internationalization utility, I18n and the given parameters.
      */
+    @Deprecated("Prefixes the message with `[Essential]` and so should not be used outside of Essential. Use `UChat.chat` instead. For use from Essential, use the internal MinecraftUtils class.")
     fun sendChatMessageAndFormat(message: String, vararg parameters: Any)
 
     /**
@@ -46,6 +48,7 @@ interface MinecraftUtils {
      * NOTE: This message is prefixed with `[Essential]`, and as such, should only be used to display Essential
      * information. If you simply want to send a normal message, use [gg.essential.universal.UChat.chat] instead.
      */
+    @Deprecated("Prefixes the message with `[Essential]` and so should not be used outside of Essential. Use `UChat.chat` instead. For use from Essential, use the internal MinecraftUtils class.")
     fun sendMessage(message: String)
 
     /**

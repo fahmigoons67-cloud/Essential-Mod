@@ -156,7 +156,9 @@ public abstract class Mixin_AddPerServerPrivacyButton extends GuiScreen {
         //#elseif MC>=11600
         //$$ MatrixStack matrixStack,
         //#endif
+        //#if MC < 26.4
         int mouseX, int mouseY, float partialTicks,
+        //#endif
         CallbackInfo ci
     ) {
         if (privacyButton.isMouseOver()) {
@@ -170,6 +172,10 @@ public abstract class Mixin_AddPerServerPrivacyButton extends GuiScreen {
                 true,
                 DefaultFonts.getVANILLA_FONT_RENDERER()
             );
+            //#if MC >= 26.4
+            //$$ int mouseX = context.mouseX();
+            //$$ int mouseY = context.mouseY();
+            //#endif
             //#if MC>=11600
             //#if MC>=12000
             //$$ context.drawOrderedTooltip(this.textRenderer,

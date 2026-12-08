@@ -13,10 +13,9 @@ package gg.essential.mixins.transformers.client.gui;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import gg.essential.universal.UGraphics;
+import gg.essential.universal.render.UGpuFormat;
+import gg.essential.universal.render.UGpuTexture;
 import gg.essential.util.GuiRendererInfo;
-import gg.essential.util.OwnedGpuTextureImpl;
-import gg.essential.util.UnownedGpuTextureImpl;
-import gg.essential.util.image.GpuTexture;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.texture.GlTextureView;
@@ -25,6 +24,8 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.io.IOException;
 
 // FIXME windows / nvidia GuiRenderer glitch.
 // This is a workaround to prevent a rendering glitch that occurs on screens using a second GuiRenderer instance on some systems.
@@ -37,7 +38,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class Mixin_GuiRenderer_WorkaroundBlurPassGlitch {
 
     @Unique
-    private OwnedGpuTextureImpl clearTex = null;
+    private UGpuTexture clearTex = null;
 
     @Inject(method = "renderPreparedDraws", at = @At(value = "INVOKE",
             // right after the clear call
@@ -50,23 +51,34 @@ public class Mixin_GuiRenderer_WorkaroundBlurPassGlitch {
             var glTex = framebuffer.getDepthAttachmentView();
             if (!(glTex instanceof GlTextureView)) return; // in case of third party mod changes
 
-            var tex = new UnownedGpuTextureImpl(
-                    GpuTexture.Format.DEPTH32,
-                    UGraphics.getPlatformAdapter().textureView(glTex)
-            );
+            var tex = UGraphics.getPlatformAdapter().textureView(glTex).getTexture();
+            var device = UGraphics.getDevice();
 
             // ensure clearTex is ready and clear
             if (clearTex == null || clearTex.getWidth() != tex.getWidth() || clearTex.getHeight() != tex.getHeight()) {
-                if (clearTex != null) clearTex.close();
-                clearTex = new OwnedGpuTextureImpl(tex.getWidth(), tex.getHeight(), GpuTexture.Format.DEPTH32);
-                //#if MC >= 26.2
-                //$$ clearTex.clearDepth(0f);
-                //#else
-                clearTex.clearDepth(1f);
-                //#endif
+                if (clearTex != null) cleanupClearTexture();
+                clearTex = device.createTexture(null,
+                    UGpuTexture.Usage.Companion.getCOPY_SRC().plus(UGpuTexture.Usage.Companion.getCOPY_DST()).plus(UGpuTexture.Usage.Companion.getRENDER_ATTACHMENT()),
+                    UGpuFormat.Companion.getDEFAULT_DEPTH(),
+                    tex.getWidth(),
+                    tex.getHeight(),
+                    1
+                );
+                device.clearDepth(
+                    clearTex,
+                    //#if MC >= 26.2
+                    //$$ 0f
+                    //#else
+                    1f
+                    //#endif
+                );
             }
 
-            tex.copyFrom(clearTex);
+            device.copyTextureToTexture(
+                clearTex, 0, 0, 0, 0,
+                tex, 0, 0, 0, 0,
+                tex.getWidth(), tex.getHeight()
+            );
         } else {
             cleanupClearTexture();
         }
@@ -75,7 +87,11 @@ public class Mixin_GuiRenderer_WorkaroundBlurPassGlitch {
     @Unique
     private void cleanupClearTexture() {
         if (clearTex != null) {
-            clearTex.close();
+            try {
+                clearTex.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
             clearTex = null;
         }
     }

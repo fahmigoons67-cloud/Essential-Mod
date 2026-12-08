@@ -41,6 +41,7 @@ import gg.essential.gui.layoutdsl.shadow
 import gg.essential.gui.layoutdsl.text
 import gg.essential.gui.layoutdsl.whenTrue
 import gg.essential.gui.layoutdsl.width
+import gg.essential.gui.notification.content.ConfirmDenyNotificationActionComponent
 import gg.essential.sps.SpsAddress
 import gg.essential.util.CachedAvatarImage
 import gg.essential.util.GuiEssentialPlatform.Companion.platform
@@ -163,3 +164,23 @@ fun sendOutgoingSpsInviteNotification(name: String) {
 }
 
 data class SPSNotificationId(val uuid: UUID)
+
+fun showFriendRequestNotification(uuid: UUID, name: String, accept: () -> Unit, reject: () -> Unit) {
+    Notifications.pushPersistentToast(
+        title = "Friend Request",
+        message = "",
+        action = {},
+        close = {},
+    ) {
+        markdownBody("${name.replace("_", "\\_").colored(EssentialPalette.TEXT_HIGHLIGHT)} wants to be your friend.")
+        val component = ConfirmDenyNotificationActionComponent(
+            confirmTooltip = "Accept",
+            denyTooltip = "Decline",
+            confirmAction = accept,
+            denyAction = reject,
+            dismissNotification = dismissNotification,
+        )
+        withCustomComponent(Slot.ICON, EssentialPalette.ENVELOPE_9X7.create())
+        withCustomComponent(Slot.ACTION, component)
+    }
+}

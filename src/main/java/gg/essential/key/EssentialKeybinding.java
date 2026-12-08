@@ -228,7 +228,9 @@ public class EssentialKeybinding implements GuiEssentialPlatform.Keybind {
         //#else
         //$$ keyBinding.setBoundKey(
         //#endif
-        //#if MC>=12109
+        //#if MC >= 26.4
+        //$$     InputConstants.getKey(new net.minecraft.client.input.KeyEvent(keyCode, -1, 0, false)));
+        //#elseif MC >= 1.21.9
         //$$     InputUtil.fromKeyCode(new net.minecraft.client.input.KeyInput(keyCode, -1, 0)));
         //#else
         //$$     InputMappings.getInputByCode(keyCode, -1));

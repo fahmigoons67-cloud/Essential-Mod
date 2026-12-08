@@ -20,6 +20,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
+//#if MC >= 26.3
+//$$ // As of 26.3, the first-person hand gets its skin from the player's render state, which already has the mask applied
+//$$ // by Mixin_ApplyToPlayerRenderer.
+//$$ @Mixin(gg.essential.mixins.DummyTarget.class)
+//$$ public abstract class Mixin_ApplyToHandRenderer {
+//$$ }
+//#else
 @Mixin(PlayerEntityRenderer.class)
 public abstract class Mixin_ApplyToHandRenderer {
     @ModifyVariable(method = "renderArm", at = @At("HEAD"), argsOnly = true)
@@ -29,3 +36,4 @@ public abstract class Mixin_ApplyToHandRenderer {
         return ((AbstractClientPlayerExt) player).applyEssentialCosmeticsMask(skin);
     }
 }
+//#endif

@@ -17,7 +17,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 plugins {
     id("base")
     id("essential.utils")
-    id("gg.essential.multi-version.root") version "0.2.2"
+    id("essential.multi-version.root")
 }
 
 if (version == "unspecified") {

@@ -40,7 +40,8 @@ public class Mixin_MouseScrollEvent {
         double mouseWheelSensitivity = this.minecraft.gameSettings.mouseWheelSensitivity;
         //#endif
         double scrollDelta = (discreteMouseScroll ? Math.signum(yoffset) : yoffset) * mouseWheelSensitivity;
-        MouseScrollEvent event = new MouseScrollEvent(scrollDelta, screen);
+        double scrollDeltaHorizontal = (discreteMouseScroll ? Math.signum(xoffset) : xoffset) * mouseWheelSensitivity;
+        MouseScrollEvent event = new MouseScrollEvent(scrollDelta, scrollDeltaHorizontal, screen);
         Essential.EVENT_BUS.post(event);
         if (event.isCancelled()) {
             ci.cancel();

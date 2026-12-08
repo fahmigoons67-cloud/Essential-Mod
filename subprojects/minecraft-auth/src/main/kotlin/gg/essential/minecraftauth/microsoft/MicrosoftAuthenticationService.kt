@@ -52,7 +52,7 @@ object MicrosoftAuthenticationService {
      * @throws java.io.IOException If an I/O error occurs while sending the request or reading the response.
      */
     @Throws(AuthenticationException::class, MicrosoftAuthenticationException::class)
-    fun exchangeCodeForAccessToken(code: String, verifier: String, redirectUri: String): MicrosoftAccessTokenResponse {
+    suspend fun exchangeCodeForAccessToken(code: String, verifier: String, redirectUri: String): MicrosoftAccessTokenResponse {
         // https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow#request-an-access-token-with-a-client_secret
         return requestAccessToken("authorization_code") {
             add("code", code)
@@ -69,7 +69,7 @@ object MicrosoftAuthenticationService {
      * @throws java.io.IOException If an I/O error occurs while sending the request or reading the response.
      */
     @Throws(AuthenticationException::class, MicrosoftAuthenticationException::class)
-    fun refreshAccessToken(refreshToken: String): MicrosoftAccessTokenResponse {
+    suspend fun refreshAccessToken(refreshToken: String): MicrosoftAccessTokenResponse {
         // https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow#refresh-the-access-token
         return requestAccessToken("refresh_token") { add("refresh_token", refreshToken) }
     }
@@ -113,7 +113,7 @@ object MicrosoftAuthenticationService {
      * @throws java.io.IOException If an I/O error occurs while sending the request or reading the response.
      */
     @Throws(AuthenticationException::class, MicrosoftAuthenticationException::class)
-    private fun requestAccessToken(
+    private suspend fun requestAccessToken(
         grantType: String,
         bodyBuilder: FormBody.Builder.() -> Unit
     ): MicrosoftAccessTokenResponse {

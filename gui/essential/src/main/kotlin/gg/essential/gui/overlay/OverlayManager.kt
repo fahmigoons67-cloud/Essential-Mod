@@ -12,6 +12,7 @@
 package gg.essential.gui.overlay
 
 import gg.essential.elementa.ElementaVersion
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 
 /**
  * Manages [Layer]s to be displayed above the vanilla screen.
@@ -37,7 +38,12 @@ interface OverlayManager {
      */
     fun removeLayer(layer: Layer)
 
+    /**
+     * True if all layers should render
+     */
+    var shouldRender: Boolean
+
     companion object {
-        val ELEMENTA_VERSION: ElementaVersion = ElementaVersion.V10
+        val ELEMENTA_VERSION: ElementaVersion = ESSENTIAL_ELEMENTA_VERSION
     }
 }

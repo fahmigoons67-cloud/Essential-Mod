@@ -111,6 +111,8 @@ object OverlayManagerImpl : OverlayManager {
         layer.removed()
     }
 
+    override var shouldRender: Boolean = true
+
     /**
      * Returns the layer which the mouse is currently hovering.
      *
@@ -291,7 +293,7 @@ object OverlayManagerImpl : OverlayManager {
                     }
                 }
 
-            if (hideGui && layer.respectsHideGuiSetting || !layer.rendered) {
+            if (!shouldRender || hideGui && layer.respectsHideGuiSetting || !layer.rendered) {
                 continue
             }
 
@@ -389,7 +391,7 @@ object OverlayManagerImpl : OverlayManager {
             }
 
             layer.window.mouseScrollListeners.add(finalHandler)
-            layer.window.mouseScroll(event.amount.coerceIn(-1.0, 1.0))
+            layer.window.mouseScroll(event.amountHorizontal, event.amountVertical)
             layer.window.mouseScrollListeners.remove(finalHandler)
 
             if (consumed) {
@@ -538,6 +540,10 @@ object OverlayManagerImpl : OverlayManager {
             // Done drawing the screen content, restore mouse position
             originalMousePos?.let { (x, y) -> GlobalMouseOverride.set(x, y) }
             originalMousePos = null
+            // Event position needs to be restored on 26.4+ because the mouse position is stored in the
+            // GuiGraphicsExtractor rather than a method parameter and so may affect the caller if we do not reset it.
+            // Note: See comment in `preDraw` for why we do not set this back to `null`
+            originalMousePosEvent?.let { (x, y) -> event.mouseX = x; event.mouseY = y }
 
             handleDraw(event.drawContext, LayerPriority.AboveScreenContent(event.screen))
 
@@ -551,6 +557,8 @@ object OverlayManagerImpl : OverlayManager {
             if (nextLayer !in layersWithTrueMousePos) {
                 originalMousePos = Pair(UMouse.Raw.x, UMouse.Raw.y)
                 GlobalMouseOverride.set(FAKE_MOUSE_POS, FAKE_MOUSE_POS)
+                event.mouseX = FAKE_MOUSE_POS.toInt()
+                event.mouseY = FAKE_MOUSE_POS.toInt()
             }
         }
 
@@ -558,6 +566,10 @@ object OverlayManagerImpl : OverlayManager {
             // Done with rendering, restore the real mouse position
             originalMousePos?.let { (x, y) -> GlobalMouseOverride.set(x, y) }
             originalMousePos = null
+            // Event position needs to be restored on 26.4+ because the mouse position is stored in the
+            // GuiGraphicsExtractor rather than a method parameter and so may affect any later usages if we do not reset
+            // it.
+            originalMousePosEvent?.let { (x, y) -> event.mouseX = x; event.mouseY = y }
             originalMousePosEvent = null
 
             handleDraw(event.drawContext, LayerPriority.AboveScreen, *NON_SCREEN_LAYERS)
@@ -767,7 +779,7 @@ object OverlayManagerImpl : OverlayManager {
         elementaVersion: ElementaVersion,
         override val priority: LayerPriority
     ) : Layer {
-        override val window: Window = Window(ElementaVersion.V10)
+        override val window: Window = Window(elementaVersion)
         override var rendered: Boolean = true
         override var respectsHideGuiSetting: Boolean = true
         override var unlocksMouse: Boolean = priority == LayerPriority.Modal

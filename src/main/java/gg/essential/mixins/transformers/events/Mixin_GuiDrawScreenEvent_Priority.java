@@ -26,6 +26,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//#if MC >= 26.4
+//$$ import gg.essential.mixins.transformers.client.gui.GuiGraphicsExtractorAccessor;
+//#endif
+
 //#if MC>=12000
 //$$ import net.minecraft.client.gui.DrawContext;
 //#endif
@@ -52,7 +56,9 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority {
     //#endif
 
     //#if NEOFORGE
-    //#if MC >= 26.2
+    //#if MC >= 26.4
+    //$$ private static final String FORGE_DRAW_SCREEN = "Lnet/neoforged/neoforge/client/ClientHooks;extractScreen(Lnet/minecraft/client/gui/screens/Screen;Ljava/util/Stack;Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
+    //#elseif MC >= 26.2
     //$$ private static final String FORGE_DRAW_SCREEN = "Lnet/neoforged/neoforge/client/ClientHooks;extractScreen(Lnet/minecraft/client/gui/screens/Screen;Ljava/util/Stack;Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V";
     //#elseif MC >= 26.1
     //$$ private static final String FORGE_DRAW_SCREEN = "Lnet/neoforged/neoforge/client/ClientHooks;drawScreen(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V";
@@ -60,7 +66,9 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority {
     //$$ private static final String FORGE_DRAW_SCREEN = "Lnet/neoforged/neoforge/client/ClientHooks;drawScreen(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
     //#endif
     //#elseif FORGE
-    //#if MC >= 26.2
+    //#if MC >= 26.4
+    //$$ private static final String FORGE_DRAW_SCREEN = "Lnet/minecraft/client/gui/Gui;drawScreen(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
+    //#elseif MC >= 26.2
     //$$ private static final String FORGE_DRAW_SCREEN = "Lnet/minecraft/client/gui/Gui;drawScreen(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V";
     //#elseif MC >= 26.1
     //$$ private static final String FORGE_DRAW_SCREEN = "Lnet/minecraftforge/client/ForgeHooksClient;drawScreen(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V";
@@ -74,7 +82,9 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority {
     private static final String FORGE_DRAW_SCREEN = "Lnet/minecraftforge/client/ForgeHooksClient;drawScreen(Lnet/minecraft/client/gui/GuiScreen;IIF)V";
     //#endif
     //#else
-    //#if MC>=12000
+    //#if MC >= 26.4
+    //$$ private static final String VANILLA_DRAW_SCREEN = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
+    //#elseif MC >= 1.20
     //$$ private static final String VANILLA_DRAW_SCREEN = "Lnet/minecraft/client/gui/screen/Screen;renderWithTooltip(Lnet/minecraft/client/gui/DrawContext;IIF)V";
     //#elseif MC>=11903
     //$$ private static final String VANILLA_DRAW_SCREEN = "Lnet/minecraft/client/gui/screen/Screen;renderWithTooltip(Lnet/minecraft/client/util/math/MatrixStack;IIF)V";
@@ -113,21 +123,23 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority {
     //#endif
     private boolean recordArgsForPriorityDrawScreenEvent(
         //#if FORGE && MC >= 26.2
-        //$$ net.minecraft.client.gui.Gui self,
+        //$$ net.minecraft.client.gui.Gui self
         //#else
-        GuiScreen screen,
+        GuiScreen screen
         //#endif
         //#if NEOFORGE && MC >= 26.2
-        //$$ java.util.Stack<Screen> backgroundLayers,
+        //$$ , java.util.Stack<Screen> backgroundLayers
         //#endif
         //#if MC>=12000
-        //$$ DrawContext context,
+        //$$ , DrawContext context
         //#elseif MC>=11400
-        //$$ MatrixStack vMatrixStack,
+        //$$ , MatrixStack vMatrixStack
         //#endif
-        int mouseX,
-        int mouseY,
-        float partialTicks
+        //#if MC < 26.4
+        , int mouseX
+        , int mouseY
+        , float partialTicks
+        //#endif
     ) {
         //#if FORGE && MC >= 26.2
         //$$ this.screen = self.screen();
@@ -141,9 +153,15 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority {
         //#else
         this.drawContext = new UDrawContext(new UMatrixStack());
         //#endif
+        //#if MC >= 26.4
+        //$$ this.mouseX = context.mouseX();
+        //$$ this.mouseY = context.mouseY();
+        //$$ this.partialTicks = context.partialTicks();
+        //#else
         this.mouseX = mouseX;
         this.mouseY = mouseY;
         this.partialTicks = partialTicks;
+        //#endif
         return true;
     }
 

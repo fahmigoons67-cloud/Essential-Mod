@@ -27,9 +27,11 @@ import gg.essential.network.connectionmanager.ConnectionManagerStatus
 import gg.essential.minecraftauth.microsoft.MicrosoftAuthenticationService
 import gg.essential.universal.UDesktop
 import gg.essential.util.Client
+import gg.essential.util.Game
 import gg.essential.util.GuiUtil
 import gg.essential.util.Multithreading
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import java.lang.ref.WeakReference
 import java.net.InetSocketAddress
 import java.net.URI
@@ -183,9 +185,10 @@ object WebAccountManager {
             val factory = getMicrosoftSessionFactory()
 
             try {
-                factory.login(oAuthData.complete(code)).uuid.let {
-                    mostRecentAccountManager.get()?.login(it)
+                val session = runBlocking(Dispatchers.Game) {
+                    factory.login(oAuthData.complete(code))
                 }
+                mostRecentAccountManager.get()?.login(session.uuid)
             } catch (e: Exception) {
                 mostRecentAccountManager.get()?.let {
                     if (e is AuthenticationException) {

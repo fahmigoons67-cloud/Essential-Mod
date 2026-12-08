@@ -24,6 +24,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//#if MC >= 26.4
+//$$ import gg.essential.mixins.transformers.client.gui.GuiGraphicsExtractorAccessor;
+//#endif
+
 //#if MC>=12100
 //$$ import net.minecraft.client.render.RenderTickCounter;
 //#endif
@@ -76,7 +80,8 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority_Pre {
         //#elseif MC>=11600
         //$$ @Local MatrixStack vMatrixStack,
         //#endif
-        //#if MC>=11600
+        //#if MC >= 26.4
+        //#elseif MC >= 1.16
         //$$ @Local(ordinal = 0) LocalIntRef mouseX,
         //$$ @Local(ordinal = 1) LocalIntRef mouseY,
         //#else
@@ -92,6 +97,10 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority_Pre {
         GuiScreen screen = UScreen.getCurrentScreen();
         if (screen == null) return;
 
+        //#if MC >= 26.4
+        //$$ GuiGraphicsExtractorAccessor acc = (GuiGraphicsExtractorAccessor) context;
+        //#endif
+
         GuiDrawScreenEvent.Priority event = new GuiDrawScreenEvent.Priority(
             screen,
             //#if MC>=12000
@@ -101,8 +110,13 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority_Pre {
             //#else
             new UDrawContext(new UMatrixStack()),
             //#endif
+            //#if MC >= 26.4
+            //$$ acc.getMouseX(),
+            //$$ acc.getMouseY(),
+            //#else
             mouseX.get(),
             mouseY.get(),
+            //#endif
             //#if MC>=12100
             //$$ tickCounter.getTickDelta(false),
             //#else
@@ -113,10 +127,18 @@ public abstract class Mixin_GuiDrawScreenEvent_Priority_Pre {
         Essential.EVENT_BUS.post(event);
 
         if (event.getMouseX() != event.getOriginalMouseX()) {
+            //#if MC >= 26.4
+            //$$ acc.setMouseX(event.getMouseX());
+            //#else
             mouseX.set(event.getMouseX());
+            //#endif
         }
         if (event.getMouseY() != event.getOriginalMouseY()) {
+            //#if MC >= 26.4
+            //$$ acc.setMouseY(event.getMouseY());
+            //#else
             mouseY.set(event.getMouseY());
+            //#endif
         }
     }
 }

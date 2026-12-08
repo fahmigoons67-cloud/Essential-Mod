@@ -11,6 +11,7 @@
  */
 package gg.essential.mixins.transformers.compatibility.vanilla;
 
+import gg.essential.mixins.ext.client.MinecraftExt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.LoadingGui;
 import net.minecraft.client.gui.ResourceLoadProgressGui;
@@ -41,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
  * tasks.
  */
 @Mixin(Minecraft.class)
-public abstract class Mixin_FixDisconnectDuringResourcePackReload extends RecursiveEventLoop<Runnable> {
+public abstract class Mixin_FixDisconnectDuringResourcePackReload extends RecursiveEventLoop<Runnable> implements MinecraftExt {
     //#if MC >= 26.2
     //$$ @Shadow public @Final Gui gui;
     //#else
@@ -59,6 +60,11 @@ public abstract class Mixin_FixDisconnectDuringResourcePackReload extends Recurs
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;dropTasks()V")
     )
     private void blockUntilResourceReloadDone(CallbackInfo ci) {
+        essential$renderFramesUntilResourceReloadDone();
+    }
+
+    @Override
+    public void essential$renderFramesUntilResourceReloadDone() {
         while (getOverlay() instanceof ResourceLoadProgressGui) {
             long finishTime = Util.nanoTime() + TimeUnit.SECONDS.toNanos(1L) / 60L;
 

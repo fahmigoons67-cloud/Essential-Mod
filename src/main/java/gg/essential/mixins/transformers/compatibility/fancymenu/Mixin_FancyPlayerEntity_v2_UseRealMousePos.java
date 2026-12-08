@@ -40,7 +40,7 @@ public class Mixin_FancyPlayerEntity_v2_UseRealMousePos {
 
     //#if MC < 1.20.5
     // Mouse position gets retrieved multiple times during this render, best to just wrap it all with the global mouse pos restored
-    @WrapMethod(method = "render")
+    @WrapMethod(method = "render", remap = false)
     private void useRealMousePosV2(
             //#if MC >= 1.20
             //$$ net.minecraft.client.gui.DrawContext param0,

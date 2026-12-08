@@ -14,7 +14,6 @@ package gg.essential.util
 import dev.folomeev.kotgl.matrix.matrices.mat3
 import dev.folomeev.kotgl.matrix.matrices.mat4
 import gg.essential.connectionmanager.common.model.knownserver.KnownServer
-import gg.essential.elementa.utils.elementaDebug
 import gg.essential.lib.gson.JsonElement
 import gg.essential.lib.gson.JsonPrimitive
 import gg.essential.mixins.ext.client.executor
@@ -114,10 +113,6 @@ val MinecraftServer.executor
         //#else
         Executor { addScheduledTask(it) }
 //#endif
-
-fun toggleElementaDebug() {
-    elementaDebug = !elementaDebug
-}
 
 // FIXME preprocessor bug: Workaround for https://github.com/ReplayMod/remap/issues/12
 var ServerData.serverResourcePack

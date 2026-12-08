@@ -15,7 +15,6 @@ import gg.essential.Essential
 import gg.essential.gui.screenshot.ScreenshotId
 import gg.essential.gui.screenshot.downsampling.ErrorImage
 import gg.essential.gui.screenshot.downsampling.PixelBuffer
-import gg.essential.gui.screenshot.image.PixelBufferTexture
 import gg.essential.universal.UGraphics
 import gg.essential.universal.UMinecraft
 import gg.essential.universal.render.UGpuTexture
@@ -27,6 +26,10 @@ import org.lwjgl.opengl.GL11
 
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+
+//#if MC < 26.4
+import gg.essential.gui.screenshot.image.PixelBufferTexture
+//#endif
 
 //#if MC < 26.3
 //#if MC<11600
@@ -64,7 +67,7 @@ class MinecraftWindowedTextureProvider(
         if (windows.isEmpty() && textureManager == null) {
             return emptyMap()
         }
-        val textureManager = textureManager ?: AsyncTextureManager().also { textureManager = it }
+        val textureManager = textureManager ?: makeAsyncTextureManager().also { textureManager = it }
 
         val processed = mutableMapOf<ScreenshotId, RegisteredTexture>()
 
@@ -111,7 +114,7 @@ class MinecraftWindowedTextureProvider(
         }
 
         if (windows.isEmpty()) {
-            textureManager.cleanup()
+            textureManager.close()
             this.textureManager = null
         }
 
@@ -119,7 +122,7 @@ class MinecraftWindowedTextureProvider(
     }
 
     protected fun finalize() {
-        textureManager?.cleanup()
+        textureManager?.close()
         textureManager = null
         if (loaded.isNotEmpty()) {
             Essential.logger.warn("Entries in provider cleaned up during finalize instead of prior. Did you forget to call `provide(emptyList())`?")
@@ -140,6 +143,15 @@ class MinecraftWindowedTextureProvider(
             texture.gpuTextureView?.close()
         }
     }
+}
+
+private fun makeAsyncTextureManager(): AsyncTextureManager {
+    //#if MC >= 26.4
+    //$$ return PboBasedAsyncTextureManagerImpl()
+    //#else
+    val usePbo = System.getProperty("essential.pbo_texture_loading")?.toBoolean() ?: true
+    return if (usePbo) PboBasedAsyncTextureManagerImpl() else SharedContextBasedAsyncTextureManagerImpl()
+    //#endif
 }
 
 var asyncErrored = false
@@ -355,10 +367,11 @@ class NotAsyncUploadBackend : UploadBackend {
     }
 }
 
+//#if MC < 26.4
 /**
  * Utility class for allowing a worker thread to upload textures off the main thread
  */
-class AsyncTextureManager {
+class SharedContextBasedAsyncTextureManagerImpl : AsyncTextureManager {
     private val uploadBackend = uploadBackendRefCounted.obtain { makeUploadBackend() }
 
     /**
@@ -370,7 +383,7 @@ class AsyncTextureManager {
     /**
      * Schedules the [content] to be uploaded to GPU memory on a worker thread.
      */
-    fun upload(id: ScreenshotId, content: PixelBuffer) {
+    override fun upload(id: ScreenshotId, content: PixelBuffer) {
         val texture = PixelBufferTexture(id.toString(), content)
         content.retain()
         uploadBackend.submit {
@@ -392,7 +405,7 @@ class AsyncTextureManager {
     /**
      * Returns the list of id-texture pairs that have been uploaded since the last call to getFinished()
      */
-    fun getFinished(): List<Pair<ScreenshotId, UGpuTexture>> {
+    override fun getFinished(): List<Pair<ScreenshotId, UGpuTexture>> {
         //Clone the entries that are loaded
         return synchronized(complete) {
             complete.map { it.key to it.value.uGpuTexture }.also { complete.clear() }
@@ -402,7 +415,7 @@ class AsyncTextureManager {
     /**
      * Called to clean the context free the underlying resources
      */
-    fun cleanup() {
+    override fun close() {
         uploadBackend.submit {
             // In-progress uploads switch from the executor to the MC thread, so we need to follow them if we want
             // to make sure they're all done running.
@@ -423,3 +436,4 @@ class AsyncTextureManager {
         private val uploadBackendRefCounted = RefCounted<UploadBackend>()
     }
 }
+//#endif

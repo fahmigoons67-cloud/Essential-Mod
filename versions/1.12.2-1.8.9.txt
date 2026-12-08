@@ -16,5 +16,6 @@ net.minecraft.util.SoundCategory net.minecraft.client.audio.SoundCategory
 net.minecraft.util.SoundCategory HOSTILE MOBS
 net.minecraft.util.SoundCategory NEUTRAL ANIMALS
 net.minecraft.util.SoundEvent net.minecraftforge.client.event.sound.SoundEvent
+net.minecraft.world.storage.WorldSummary net.minecraft.world.storage.SaveFormatComparator
 com.google.common.base.Suppliers gg.essential.lib.guava21.base.Suppliers
 com.google.common.net.HostAndPort gg.essential.lib.guava21.net.HostAndPort

@@ -24,6 +24,7 @@ import gg.essential.cosmetics.EquippedCosmetic
 import gg.essential.elementa.components.Window
 import gg.essential.elementa.renderer.SpecialRenderer
 import gg.essential.event.client.ReAuthEvent
+import gg.essential.event.render.RenderTickEvent
 import gg.essential.gui.common.EmulatedUI3DPlayer
 import gg.essential.gui.common.UI3DPlayerSpecialRenderer
 import gg.essential.gui.common.UIPlayer
@@ -137,7 +138,7 @@ import net.minecraft.client.renderer.vertex.VertexFormatElement
 //$$ import com.mojang.blaze3d.systems.RenderSystem
 //#endif
 
-//#if MC>=12105
+//#if MC >= 1.21.5
 //$$ import com.mojang.blaze3d.opengl.GlStateManager
 //#endif
 
@@ -252,6 +253,10 @@ class GuiEssentialPlatformImpl : GuiEssentialPlatform {
 
     override fun <T> unregisterEventBusListener(cls: Class<T>, listener: (T) -> Unit) {
         Essential.EVENT_BUS.unregister(cls, listener)
+    }
+
+    override suspend fun awaitRenderTickEventFinal() {
+        Essential.EVENT_BUS.await<RenderTickEvent.Final>()
     }
 
     override val essentialBaseDir: Path
@@ -745,4 +750,5 @@ class GuiEssentialPlatformImpl : GuiEssentialPlatform {
 
     override val modsDependingOnEssential: List<ModInfo>
         get() = ModLoaderUtil.getModsDependingOnEssential()
+
 }

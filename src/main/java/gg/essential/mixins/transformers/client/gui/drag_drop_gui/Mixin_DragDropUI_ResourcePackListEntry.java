@@ -130,8 +130,13 @@ public abstract class Mixin_DragDropUI_ResourcePackListEntry {
     //$$ private double captureRelativeMouseCoordinatesX(final double value, @Share("relativeX") LocalDoubleRef relativeXSet) {
     //#endif
     //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         // do nothing, just to capture the relative mouse coordinates
-    //$$         relativeXSet.set(value);
+                //#if MC >= 1.21.9 && MC < 1.21.11
+                //$$ // On 1.21.9/10 Minecraft this is relative to getX() instead of getContentX() (1.21.11+), so we adjust the difference at capture.
+                //$$ relativeXSet.set(value - 2);
+                //#else
+                //$$ // do nothing, just to capture the relative mouse coordinates
+                //$$ relativeXSet.set(value);
+                //#endif
     //$$     }
     //$$     return value;
     //$$ }
@@ -147,8 +152,13 @@ public abstract class Mixin_DragDropUI_ResourcePackListEntry {
     //$$ private double captureRelativeMouseCoordinatesY(final double value, @Share("relativeY") LocalDoubleRef relativeYSet) {
     //#endif
     //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         // do nothing, just to capture the relative mouse coordinates
-    //$$         relativeYSet.set(value);
+                //#if MC >= 1.21.9 && MC < 1.21.11
+                //$$ // On 1.21.9/10 Minecraft this is relative to getY() instead of getContentY() (1.21.11+), so we adjust the difference at capture.
+                //$$ relativeYSet.set(value - 2);
+                //#else
+                //$$ // do nothing, just to capture the relative mouse coordinates
+                //$$ relativeYSet.set(value);
+                //#endif
     //$$     }
     //$$     return value;
     //$$ }

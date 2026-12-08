@@ -33,7 +33,11 @@ public abstract class Mixin_IceAddressResolving_Ping {
     //$$ private ServerAddress setIceTarget(ServerAddress address) {
     //$$     String host = setIceTarget(address.getAddress());
     //$$     if (!host.equals(address.getAddress())) {
-    //$$         address = new ServerAddress(host, address.getPort());
+            //#if MC >= 26.4
+            //$$ address = new ServerAddress(host, address.getPort(), address.getProperties());
+            //#else
+            //$$ address = new ServerAddress(host, address.getPort());
+            //#endif
     //$$     }
     //$$     return address;
     //$$ }

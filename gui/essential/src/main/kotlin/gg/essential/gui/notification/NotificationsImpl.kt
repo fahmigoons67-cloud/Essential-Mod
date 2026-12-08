@@ -17,10 +17,10 @@ import gg.essential.elementa.dsl.childOf
 import gg.essential.api.gui.Notifications
 import gg.essential.api.gui.Slot
 import gg.essential.config.EssentialConfig
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.UIComponent
 import gg.essential.elementa.state.BasicState
 import gg.essential.elementa.state.State
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.overlay.Layer
 import gg.essential.gui.overlay.LayerPriority
 import gg.essential.util.Client
@@ -206,7 +206,7 @@ object NotificationsImpl : Notifications, NotificationsManager {
     ) : NotificationBuilder {
         val components = mutableMapOf<Slot, UIComponent>()
 
-        override var elementaVersion = ElementaVersion.V10
+        override var elementaVersion = ESSENTIAL_ELEMENTA_VERSION
 
         private val dismissFuture = CompletableFuture<Void?>()
         private val instantDismissFuture = CompletableFuture<Void?>()

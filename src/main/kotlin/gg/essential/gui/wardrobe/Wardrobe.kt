@@ -15,13 +15,13 @@ import gg.essential.Essential
 import gg.essential.api.gui.GuiRequiresTOS
 import gg.essential.config.EssentialConfig
 import gg.essential.connectionmanager.common.packet.telemetry.ClientTelemetryPacket
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.UIComponent
 import gg.essential.elementa.components.ScrollComponent
 import gg.essential.elementa.components.Window
 import gg.essential.elementa.constraints.*
 import gg.essential.elementa.dsl.*
 import gg.essential.elementa.effects.ScissorEffect
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.InternalEssentialGUI
 import gg.essential.gui.common.ContextOptionMenu
@@ -58,7 +58,7 @@ class Wardrobe(
     initialCategory: WardrobeCategory? = null,
     initialEmoteWheel: Boolean = false,
 ) : InternalEssentialGUI(
-    ElementaVersion.V10,
+    ESSENTIAL_ELEMENTA_VERSION,
     "Wardrobe",
     discordActivityDescription = "Customizing their character",
 ), GuiRequiresTOS {

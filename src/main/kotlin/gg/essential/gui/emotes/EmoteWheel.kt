@@ -16,7 +16,6 @@ import gg.essential.config.EssentialConfig
 import gg.essential.connectionmanager.common.packet.cosmetic.ClientCosmeticAnimationTriggerPacket
 import gg.essential.cosmetics.CosmeticId
 import gg.essential.cosmetics.state.EssentialAnimationSystem
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.UIComponent
 import gg.essential.elementa.WindowScreen
 import gg.essential.elementa.components.UIBlock
@@ -25,6 +24,7 @@ import gg.essential.elementa.components.Window
 import gg.essential.elementa.state.BasicState
 import gg.essential.elementa.utils.withAlpha
 import gg.essential.event.render.RenderTickEvent
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.common.MenuButton
 import gg.essential.gui.common.sendEmotesDisabledNotification
@@ -83,7 +83,6 @@ import gg.essential.universal.UMinecraft
 import gg.essential.universal.UScreen
 import gg.essential.universal.wrappers.UPlayer
 import gg.essential.util.GuiUtil
-import gg.essential.util.MinecraftUtils
 import gg.essential.util.Multithreading
 import gg.essential.util.UUIDUtil
 import gg.essential.util.getPerspective
@@ -104,7 +103,7 @@ import java.util.concurrent.TimeUnit
 //#endif
 
 class EmoteWheel : WindowScreen(
-    version = ElementaVersion.V10,
+    version = ESSENTIAL_ELEMENTA_VERSION,
     drawDefaultBackground = false,
     restoreCurrentGuiOnClose = false,
 ), EssentialScreenMayAllowPlayerInput {
@@ -184,7 +183,7 @@ class EmoteWheel : WindowScreen(
         }
 
         window.onKeyType { _, keyCode ->
-            if (MinecraftUtils.isDevelopment() || System.getProperty("elementa.debug", "false") == "true") {
+            if (System.getProperty("elementa.debug", "false") == "true") {
                 if (keyCode == UKeyboard.KEY_F3) {
                     debug.set { !it }
                 }

@@ -12,32 +12,40 @@
 package gg.essential.gui.screenshot.components
 
 import gg.essential.Essential
-import gg.essential.elementa.ElementaVersion
-import gg.essential.elementa.components.UIText
+import gg.essential.elementa.UIComponent
+import gg.essential.elementa.components.UIContainer
 import gg.essential.elementa.dsl.childOf
-import gg.essential.elementa.dsl.constrain
-import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.utils.elementaDev
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.InternalEssentialGUI
 import gg.essential.gui.common.bindParent
 import gg.essential.gui.elementa.state.v2.State
 import gg.essential.gui.elementa.state.v2.collections.trackedListOf
+import gg.essential.gui.elementa.state.v2.combinators.letState
 import gg.essential.gui.elementa.state.v2.effect
 import gg.essential.gui.elementa.state.v2.flatten
 import gg.essential.gui.elementa.state.v2.mapEach
 import gg.essential.gui.elementa.state.v2.mutableStateOf
 import gg.essential.gui.elementa.state.v2.stateOf
+import gg.essential.gui.layoutdsl.Alignment
+import gg.essential.gui.layoutdsl.Arrangement
+import gg.essential.gui.layoutdsl.LayoutScope
 import gg.essential.gui.layoutdsl.Modifier
+import gg.essential.gui.layoutdsl.alignHorizontal
+import gg.essential.gui.layoutdsl.alignVertical
 import gg.essential.gui.layoutdsl.box
+import gg.essential.gui.layoutdsl.childBasedSize
+import gg.essential.gui.layoutdsl.column
 import gg.essential.gui.layoutdsl.fillHeight
 import gg.essential.gui.layoutdsl.fillParent
 import gg.essential.gui.layoutdsl.fillWidth
 import gg.essential.gui.layoutdsl.layout
 import gg.essential.gui.layoutdsl.layoutAsBox
+import gg.essential.gui.layoutdsl.text
 import gg.essential.gui.screenshot.LocalScreenshot
 import gg.essential.gui.screenshot.ScreenshotId
 import gg.essential.gui.screenshot.components.ScreenshotProviderManager.Companion.minResolutionTargetResolution
-import gg.essential.gui.util.pollingState
+import gg.essential.gui.screenshot.providers.PboBasedAsyncTextureManagerImpl
 import gg.essential.gui.util.pollingStateV2
 import gg.essential.universal.UKeyboard
 import gg.essential.universal.UMinecraft
@@ -45,7 +53,7 @@ import gg.essential.util.*
 import java.nio.file.Path
 
 class ScreenshotBrowser(editPath: Path? = null) : InternalEssentialGUI(
-    ElementaVersion.V10,
+    ESSENTIAL_ELEMENTA_VERSION,
     "Pictures",
     discordActivityDescription = "Browsing pictures",
 ) {
@@ -150,10 +158,8 @@ class ScreenshotBrowser(editPath: Path? = null) : InternalEssentialGUI(
         }
 
         if (elementaDev || System.getProperty("essential.debugScreenshots", "false") == "true") {
-            val text = window.pollingState { "${(providerManager.allocatedBytes / 1024)} KB" }
-            UIText().bindText(text).constrain {
-                x = 5.pixels(alignOpposite = true)
-                y = 5.pixels
+            UIContainer().layoutAsBox(Modifier.alignHorizontal(Alignment.End(5f)).alignVertical(Alignment.Start(5f)).childBasedSize()) {
+                debugInfo(window, providerManager)
             } childOf window
         }
     }
@@ -172,5 +178,51 @@ class ScreenshotBrowser(editPath: Path? = null) : InternalEssentialGUI(
     override fun updateGuiScale() {
         newGuiScale = GuiUtil.getGuiScale()
         super.updateGuiScale()
+    }
+}
+
+private fun LayoutScope.debugInfo(
+    scope: UIComponent,
+    providerManager: ScreenshotProviderManager,
+    modifier: Modifier = Modifier
+) {
+    class Series {
+        val history = mutableListOf<Long>()
+        val sum = mutableStateOf(0L)
+        val average = mutableStateOf(0L)
+
+        fun add(value: Long) {
+            history.add(value)
+            val removed = if (history.size > 60) {
+                history.removeFirst()
+            } else {
+                0
+            }
+            sum.set { it - removed + value }
+            average.set(sum.getUntracked() / history.size)
+        }
+    }
+    val frameTimeMs = Series()
+    val pboBytesUploaded = Series()
+    val pboBuffersCreated = Series()
+    val pboTexturesCreated = Series()
+    scope.addUpdateFunc { _, dtMs ->
+        frameTimeMs.add(dtMs.toLong())
+        pboBytesUploaded.add(PboBasedAsyncTextureManagerImpl.bytesUploaded)
+        pboBuffersCreated.add(PboBasedAsyncTextureManagerImpl.buffersCreated)
+        pboTexturesCreated.add(PboBasedAsyncTextureManagerImpl.texturesCreated)
+        PboBasedAsyncTextureManagerImpl.bytesUploaded = 0
+        PboBasedAsyncTextureManagerImpl.buffersCreated = 0
+        PboBasedAsyncTextureManagerImpl.texturesCreated = 0
+    }
+
+    val fps = frameTimeMs.average.letState { if (it > 0) 1000 / it else 1 }
+
+    column(modifier, Arrangement.spacedBy(5f)) {
+        text(scope.pollingStateV2 { "${(providerManager.allocatedBytes / 1024)} KB" })
+
+        text({ "${pboBytesUploaded.average() * fps() / 1024} KB/s" })
+        text({ "${pboBuffersCreated.average() * fps()} buffers/s" })
+        text({ "${pboTexturesCreated.average() * fps()} textures/s" })
     }
 }

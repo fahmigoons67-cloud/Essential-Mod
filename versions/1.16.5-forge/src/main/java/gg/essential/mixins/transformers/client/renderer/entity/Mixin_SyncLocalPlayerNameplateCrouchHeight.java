@@ -30,7 +30,9 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class Mixin_SyncLocalPlayerNameplateCrouchHeight {
 
     @ModifyExpressionValue(
-        //#if MC >= 26.2
+        //#if MC >= 26.4
+        //$$ method = "setNameTagAttachment",
+        //#elseif MC >= 26.2
         //$$ method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FDD)V",
         //#elseif MC >= 1.21.2
         //$$ method = "updateRenderState",

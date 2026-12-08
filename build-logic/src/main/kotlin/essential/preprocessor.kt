@@ -20,6 +20,7 @@ fun Project.configurePreprocessTree(versions: File) {
     configure<RootPreprocessExtension> {
         strictExtraMappings.set(true)
 
+        val fabric260400 = createNode("26.4-fabric", 260400, null)
         val neoforge260300 = createNode("26.3-neoforge", 260300, null)
         val forge260300 = createNode("26.3-forge", 260300, null)
         val fabric260300 = createNode("26.3-fabric", 260300, null)
@@ -77,6 +78,7 @@ fun Project.configurePreprocessTree(versions: File) {
         val forge11202 = createNode("1.12.2-forge", 11202, "srg")
         val forge10809 = createNode("1.8.9-forge", 10809, "srg")
 
+        fabric260400.link(fabric260300, versions.resolve("26.4-26.3.txt"))
         neoforge260300.link(fabric260300)
         forge260300.link(fabric260300)
         fabric260300.link(fabric260200, versions.resolve("26.3-26.2.txt"))

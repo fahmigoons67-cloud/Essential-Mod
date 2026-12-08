@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.concurrent.Executor;
 
 @Mixin(Minecraft.class)
-public class Mixin_RunEssentialTasks
+public abstract class Mixin_RunEssentialTasks
     //#if MC>=11600
     //$$ extends Mixin_ThreadTaskExecutor
     //#endif

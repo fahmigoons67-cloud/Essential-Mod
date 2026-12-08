@@ -103,7 +103,7 @@ public class ZoomHandler {
 
         event.setCancelled(true);
 
-        double moved = event.getAmount();
+        double moved = event.getAmountVertical();
 
         if (moved > 0) {
             smoothZoomProgress = 0f;

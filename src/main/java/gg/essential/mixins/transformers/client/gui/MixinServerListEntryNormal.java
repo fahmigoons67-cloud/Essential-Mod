@@ -29,7 +29,6 @@ import gg.essential.util.UDrawContext;
 import gg.essential.util.UUIDUtil;
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.ServerListEntryNormal;
-import net.minecraft.client.gui.ServerSelectionList;
 import net.minecraft.client.multiplayer.ServerData;
 import org.jetbrains.annotations.NotNull;
 import org.objectweb.asm.Opcodes;
@@ -48,6 +47,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Locale;
 
 import static gg.essential.mixins.ext.client.multiplayer.ServerDataExtKt.getExt;
+
+//#if MC >= 26.4
+//$$ import net.minecraft.client.gui.GuiPipeline;
+//#endif
 
 //#if MC>=12106
 //$$ import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -68,6 +71,7 @@ import static gg.essential.mixins.ext.client.multiplayer.ServerDataExtKt.getExt;
 //#endif
 
 //#if MC>=11602
+//$$ import static gg.essential.util.HelpersKt.textLiteral;
 //$$ import com.mojang.blaze3d.matrix.MatrixStack;
 //$$ import gg.essential.mixins.transformers.client.gui.AbstractListAccessor;
 //$$ import gg.essential.util.HelpersKt;
@@ -87,11 +91,13 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 @Mixin(ServerListEntryNormal.class)
 public abstract class MixinServerListEntryNormal
     //#if MC>=12109
-    //$$ extends MultiplayerServerListWidget.Entry
+    //$$ extends net.minecraft.client.gui.screen.multiplayer.MultiplayerServerListWidget.Entry
     //#endif
     implements ServerListEntryNormalExt {
 
-    //#if MC>=12106
+    //#if MC >= 26.4
+    //$$ private static final String DRAW_TEXTURE = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V";
+    //#elseif MC>=12106
     //$$ private static final String DRAW_TEXTURE = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;IIII)V";
     //#elseif MC>=12102
     //$$ private static final String DRAW_TEXTURE = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Ljava/util/function/Function;Lnet/minecraft/util/Identifier;IIII)V";
@@ -129,8 +135,10 @@ public abstract class MixinServerListEntryNormal
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void initFriends(CallbackInfo ci) {
+    private void initExtras(CallbackInfo ci) {
         this.friends = new FriendsIndicator(this.server);
+
+        return;
     }
 
     @NotNull
@@ -151,8 +159,15 @@ public abstract class MixinServerListEntryNormal
         return text;
     }
 
-    @Inject(method = "drawEntry", at = @At("RETURN"))
-    private void drawFriendsIndicator(
+    // Target is just before the hovered icons and icon overlay are drawn
+    //#if MC >= 26.2
+    //$$ @Inject(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V", shift = At.Shift.AFTER))
+    //#elseif MC >= 1.19
+    //$$ @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/option/GameOptions;getTouchscreen()Lnet/minecraft/client/option/SimpleOption;"))
+    //#else
+    @Inject(method = "drawEntry", at = @At(value = "FIELD", target = "Lnet/minecraft/client/settings/GameSettings;touchscreen:Z", opcode = Opcodes.GETFIELD))
+    //#endif
+    private void drawExtras(
         //#if MC>=12000
         //$$ DrawContext context,
         //#elseif MC>=11602
@@ -170,16 +185,26 @@ public abstract class MixinServerListEntryNormal
         int listWidth,
         int slotHeight,
         //#endif
+        //#if MC >= 26.4
+        //$$ boolean hovered,
+        //#else
         int mouseX,
         int mouseY,
         boolean isSelected,
         //#if MC>=11202
         float partialTicks,
         //#endif
+        //#endif
         CallbackInfo ci
     ) {
-        // Early return to avoid some of the wasteful calls in 1.21.6+
+        // Avoid drawing if we have no need (e.g. this is a favourites server entry with no friends on it)
+        // Mostly to avoid needless 1.21.6+'s AdvancedDrawContext calls
         if (!this.friends.needsToDraw()) return;
+
+        //#if MC >= 26.4
+        //$$ int mouseX = context.mouseX();
+        //$$ int mouseY = context.mouseY();
+        //#endif
 
         //#if MC>=12109
         //$$ int x = this.getContentX();
@@ -267,7 +292,9 @@ public abstract class MixinServerListEntryNormal
     private boolean drawDownloadIcon(
         //#if MC>=12000
         //$$ DrawContext context,
-        //#if MC>=12106
+        //#if MC >= 26.4
+        //$$ GuiPipeline renderPipeline,
+        //#elseif MC >= 1.21.6
         //$$ RenderPipeline renderPipeline,
         //#elseif MC>=12102
         //$$ Function<?, ?> renderLayers,
@@ -433,6 +460,7 @@ public abstract class MixinServerListEntryNormal
     private String showPopulationInfo(String s) {
     //#endif
         if (getExt(this.server).getEssential$showDownloadIcon()) {
+            // Draws the regular population info (e.g. 2/10) rather than the RED version value for version incompatibility
             return this.server.populationInfo;
         }
         return s;
@@ -453,7 +481,7 @@ public abstract class MixinServerListEntryNormal
         //$$ int y = this.getContentY();
         //#endif
         if (!this.trackedImpression && this.impressionConsumer != null) {
-            ServerSelectionList list = ((GuiMultiplayerAccessor) this.owner).getServerListSelector();
+            net.minecraft.client.gui.ServerSelectionList list = ((GuiMultiplayerAccessor) this.owner).getServerListSelector();
             //#if MC>=12004
             //$$ int top = list.getY();
             //$$ int bottom = list.getBottom();

@@ -40,6 +40,7 @@ import gg.essential.gui.elementa.state.v2.futureValues
 import gg.essential.gui.elementa.state.v2.memo
 import gg.essential.gui.elementa.state.v2.mutableListStateOf
 import gg.essential.gui.elementa.state.v2.mutableStateOf
+import gg.essential.gui.elementa.state.v2.remove
 import gg.essential.gui.elementa.state.v2.removeAll
 import gg.essential.gui.elementa.state.v2.withSetter
 import gg.essential.gui.notification.Notifications
@@ -71,13 +72,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.Json
@@ -94,9 +96,9 @@ import kotlin.io.path.deleteIfExists
 import kotlin.io.path.div
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
+import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.inputStream
 import kotlin.io.path.isSameFileAs
-import kotlin.io.path.isSymbolicLink
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.moveTo
 import kotlin.io.path.name
@@ -178,7 +180,11 @@ abstract class WorldsManager(
             server.setGameRulesSource(memo { worldManager.gameRules().gamerules.mapValues { it.value.value } }.withSuspendingSetter { update ->
                 worldManager.updateGameRules(update)
             })
-            server.setCheatsEnabledSource { settings().cheats }
+            server.setCheatsEnabledSource (memo { settings().cheats }.withSetter { update ->
+                scope.launch {
+                    worldManager.updateGameSettings { it.copy(cheats = update(it.cheats)) }
+                }
+            })
             server.setOpsSource { settings().ops }
         }
 
@@ -246,14 +252,20 @@ abstract class WorldsManager(
 
             sendSpsInviteNotification(host)
         }
-
-        return
     }
 
     fun getLocalWorlds(): Flow<WorldManager> {
-        return flow { emitAll(savesFolder.listDirectoryEntries().asFlow()) }
-            // FIXME sort by last used so we load more relevant worlds first
-            .filter { (it / "level.dat").exists() }
+        return flow {
+            savesFolder.listDirectoryEntries()
+                .mapNotNull { folder ->
+                    val levelDat = folder / "level.dat"
+                    if (!levelDat.exists()) return@mapNotNull null
+                    Pair(folder, levelDat.getLastModifiedTime())
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
+                .let { emitAll(it.asFlow()) }
+        }
             .filterNot { false }
             .flowOn(Dispatchers.IO)
             .map { getWorldManager(it) }
@@ -376,17 +388,13 @@ abstract class WorldsManager(
                 "sessionDurationSeconds" to startTime.elapsedNow().inWholeSeconds,
                 "maxConcurrentGuests" to maxConcurrentGuests,
                 "inviteCount" to worldInfo.invited.size,
-                "shareRP" to worldInfo.shareResourcePack,
+                "shareRP" to worldInfo.shareResourcePacks,
                 "resourcePackCount" to worldInfo.resourcePacks.size,
                 "worldNameHash" to Sha256.compute(
                     (USession.activeNow().uuid.toString() + world.localFolder.name).encodeToByteArray()
                 ).hexStr,
                 "worldSizeMb" to withContext(Dispatchers.IO) {
-                    // FIXME use path api once stabilized (possibly in Kotlin 2.1)
-                    world.localFolder.toFile()
-                        .walk()
-                        .onEnter { !it.toPath().isSymbolicLink() }
-                        .sumOf { it.toPath().fileSize() }
+                    world.localFolder.walk().sumOf { it.fileSize() }
                 } / 1_000_000,
                 "allocatedMemoryMb" to Runtime.getRuntime().maxMemory() / 1_000_000,
                 "userCPU" to cpuInfo(),
@@ -500,7 +508,7 @@ abstract class WorldManager(
 
     val shareResourcePacks: State<Boolean> = memo {
         when {
-            else -> localWorldInfo().shareResourcePack
+            else -> localWorldInfo().shareResourcePacks
         }
     }
 
@@ -667,7 +675,7 @@ abstract class WorldManager(
     }
 
     suspend fun updateShareResourcePacks(enabled: Boolean) {
-        updateLocalWorldInfo { it.copy(shareResourcePack = enabled) }
+        updateLocalWorldInfo { it.copy(shareResourcePacks = enabled) }
     }
 
     suspend fun updateResourcePacks(packs: List<Pair<Path, ResourcePackName>>) {
@@ -726,8 +734,9 @@ private val leanJson = Json { ignoreUnknownKeys = true }
 @Serializable
 data class LocalWorldInfo(
     val invited: Set<UUID>,
-    val shareResourcePack: Boolean, // TODO rename pack to be plural
-    val resourcePacks: List<Pair<Sha256, ResourcePackName>> = emptyList(), // TODO remove default
+    @SerialName("shareResourcePack")
+    val shareResourcePacks: Boolean,
+    val resourcePacks: List<Pair<Sha256, ResourcePackName>> = emptyList(),
     val gameSettings: GameWorldSettings,
 ) {
     fun write(dir: Path) {
@@ -753,7 +762,7 @@ data class GameRuleDiff(
 data class GameWorldSettings(
     val gameMode: WorldGameMode,
     val difficulty: WorldDifficulty,
-    val difficultyLocked: Boolean = false, // TODO remove default,
+    val difficultyLocked: Boolean = false,
     val cheats: Boolean,
     val ops: Set<UUID>,
 )

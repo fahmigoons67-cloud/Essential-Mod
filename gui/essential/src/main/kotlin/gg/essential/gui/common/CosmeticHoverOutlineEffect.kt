@@ -26,6 +26,7 @@ import gg.essential.universal.UMouse
 import gg.essential.universal.render.SharedIndexBuffers
 import gg.essential.universal.render.UGpuBuffer
 import gg.essential.universal.render.UGpuDevice
+import gg.essential.universal.render.UGpuFence
 import gg.essential.universal.render.UGpuFormat
 import gg.essential.universal.render.UGpuSampler
 import gg.essential.universal.render.UGpuTexture
@@ -36,7 +37,6 @@ import gg.essential.universal.shader.BlendState
 import gg.essential.universal.vertex.UBufferBuilder
 import gg.essential.util.GuiEssentialPlatform.Companion.platform
 import gg.essential.util.NEAREST
-import gg.essential.util.image.GpuTexture
 import kotlin.math.roundToInt
 
 class CosmeticHoverOutlineEffect(
@@ -181,7 +181,6 @@ private class CosmeticHoverOutlineRenderState(
     val hoveredX: Int,
     val hoveredY: Int,
     // FIXME needs to be made safe to use from render thread once that becomes a thing
-    // FIXME current implementation also blocks the render thread until the gpu is done, should do async readback
     val hoveredCosmetic: MutableState<CosmeticId?>,
 
     val player: UIPlayer.RenderState,
@@ -252,6 +251,20 @@ private class CosmeticHoverOutlineEffectRenderer : SpecialRenderer<CosmeticHover
     override val onlyDrawsInBounds: Boolean
         get() = false
 
+    private class PixelRead(
+        val fence: UGpuFence?,
+        /** Contains the depth of the hovered pixel for each cosmetic in [cosmeticIds] order, plus the one for the composite at the end. */
+        val buffer: UGpuBuffer?,
+        val cosmeticIds: List<CosmeticId>,
+        val result: MutableState<CosmeticId?>,
+    ) : AutoCloseable {
+        override fun close() {
+            fence?.close()
+            buffer?.close()
+        }
+    }
+    private val pixelReads = mutableListOf<PixelRead>()
+
     override fun render(destination: UGpuTextureView, instances: List<SpecialRenderer.Instance<CosmeticHoverOutlineRenderState>>) =
         instances.forEach { render(destination, it) }
 
@@ -289,8 +302,16 @@ private class CosmeticHoverOutlineEffectRenderer : SpecialRenderer<CosmeticHover
         //
         // Read back hovered pixel
         //
-        val hoveredCosmetic = computeHoveredCosmetic(instance, pass)
-        instance.args.hoveredCosmetic.set(hoveredCosmetic)
+        pixelReads.add(readHoveredPixel(instance, pass))
+        while (pixelReads.isNotEmpty()) {
+            if (pixelReads[0].fence?.awaitCompletion(0) == false) {
+                break // not ready yet
+            }
+            val pixelRead = pixelReads.removeFirst()
+            val hoveredCosmetic = computeHoveredCosmetic(pixelRead)
+            pixelRead.close()
+            pixelRead.result.set(hoveredCosmetic)
+        }
 
         //
         // Copy composite to destination and render outlines
@@ -345,36 +366,60 @@ private class CosmeticHoverOutlineEffectRenderer : SpecialRenderer<CosmeticHover
         }
     }
 
-    private fun computeHoveredCosmetic(
+    private fun readHoveredPixel(
         instance: SpecialRenderer.Instance<CosmeticHoverOutlineRenderState>,
         pass: CosmeticHoverOutlineEffectPass,
-    ): CosmeticId? {
+    ): PixelRead {
         if (instance.args.hoveredX == -1 || instance.args.hoveredY == -1) {
-            return null
+            return PixelRead(null, null, emptyList(), instance.args.hoveredCosmetic)
         }
+        val x = instance.args.hoveredX + instance.dstX
+        val y = pass.height - (instance.args.hoveredY + instance.dstY + 1)
 
-        fun UGpuTextureView.readHoveredDepth(): Float {
-            val gpuTexture = platform.wrapGpuTexture(GpuTexture.Format.DEPTH32, this)
-            val depth = gpuTexture.readPixelDepth(
-                instance.args.hoveredX + instance.dstX,
-                texture.height - (instance.args.hoveredY + instance.dstY + 1),
+        val device = UGraphics.getDevice()
+
+        val pixels = pass.cosmetics.size + 1L
+        val buffer = device.createBuffer(UGpuBuffer.Usage.COPY_DST + UGpuBuffer.Usage.MAP_READ, pixels * 4L)
+        val cosmetics = pass.cosmetics.entries.mapIndexed { index, (cosmeticId, renderResult) ->
+            device.copyTextureToBuffer(
+                renderResult.depth, x, y,
+                buffer.slice(index * 4L, 4), 0, 0, 1, 1,
+                1, 1, 0, 0,
             )
-            return if (platform.usesReversedZ) 1 - depth else depth
+            cosmeticId
         }
+        device.copyTextureToBuffer(
+            pass.composite.depth, x, y,
+            buffer.slice(pass.cosmetics.size * 4L, 4), 0, 0, 1, 1,
+            1, 1, 0, 0,
+        )
+        val fence = device.createFence()
 
-        val (hoveredCosmetic, hoveredDepth) = pass.cosmetics.entries.associate {
-            it.key to it.value.depthView.readHoveredDepth()
-        }.minByOrNull { it.value } ?: return null
+        return PixelRead(fence, buffer, cosmetics, instance.args.hoveredCosmetic)
+    }
 
-        val compositeDepth = pass.composite.depthView.readHoveredDepth()
-        if (hoveredDepth - 0.0001f >= compositeDepth.coerceAtMost(0.999f)) {
-            return null // player is obstructing the cosmetic
+    private fun computeHoveredCosmetic(pixelRead: PixelRead): CosmeticId? {
+        if (pixelRead.buffer == null) return null
+        UGraphics.getDevice().mapBuffer(pixelRead.buffer.slice(), read = true, write = false).use { mappedBuffer ->
+            val buffer = mappedBuffer.data.asFloatBuffer()
+            fun depth(index: Int): Float = if (platform.usesReversedZ) 1 - buffer[index] else buffer[index]
+
+            val (hoveredCosmetic, hoveredDepth) = pixelRead.cosmeticIds.mapIndexed { index, cosmeticId ->
+                cosmeticId to depth(index)
+            }.minByOrNull { it.second } ?: return null
+
+            val compositeDepth = depth(pixelRead.cosmeticIds.size)
+            if (hoveredDepth - 0.0001f >= compositeDepth.coerceAtMost(0.999f)) {
+                return null // player is obstructing the cosmetic
+            }
+
+            return hoveredCosmetic
         }
-
-        return hoveredCosmetic
     }
 
     override fun close() {
+        pixelReads.forEach { it.close() }
+        pixelReads.clear()
         lastRenderResults.forEach { it.close() }
         lastRenderResults.clear()
     }

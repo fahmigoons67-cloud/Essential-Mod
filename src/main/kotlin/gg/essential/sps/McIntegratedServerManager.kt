@@ -52,18 +52,14 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import net.minecraft.client.resources.I18n
-import net.minecraft.nbt.CompressedStreamTools
 import net.minecraft.server.integrated.IntegratedServer
 import net.minecraft.server.management.UserListWhitelistEntry
 import net.minecraft.world.GameRules
-import org.slf4j.LoggerFactory
 import java.nio.file.Path
 import net.minecraft.world.EnumDifficulty as McDifficulty
 import net.minecraft.world.GameType as McGameMode
 import java.time.Instant
 import java.util.*
-import kotlin.io.path.exists
-import kotlin.io.path.inputStream
 
 //#if MC >= 26.2
 //$$ import net.minecraft.server.MinecraftServer
@@ -78,14 +74,6 @@ import gg.essential.mixins.ext.server.integrated.undoLan
 
 //#if MC >= 1.16 && MC < 1.21.11
 //$$ import gg.essential.mixins.transformers.feature.gamerules.MixinGameRulesAccessor
-//#endif
-
-//#if MC >= 1.21.5
-//$$ import kotlin.jvm.optionals.getOrNull
-//#endif
-
-//#if MC >= 1.20.4
-//$$ import net.minecraft.nbt.NbtSizeTracker
 //#endif
 
 //#if MC>=12109
@@ -107,7 +95,7 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
     override val connectedPlayers: MutableListState<UUID> = mutableListStateOf()
     override val maxPlayers: MutableState<Int?> = mutableStateOf(null)
 
-    override val lastPlayed: Instant
+    override lateinit var lastPlayed: Instant
 
     private val hostUuid = USession.activeNow().uuid
     override val connectedGuests: ListState<UUID>
@@ -133,7 +121,7 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
     private val difficultyLockedSourceState = mutableStateOf<MutableState<Boolean>?>(null)
     private val defaultGameModeSourceState = mutableStateOf<MutableState<GameMode>?>(null)
     private val gameRulesSourceState = mutableStateOf<SuspendingMutableState<Map<UIdentifier, String>>?>(null)
-    private val cheatsEnabledSourceState = mutableStateOf<State<Boolean>?>(null)
+    private val cheatsEnabledSourceState = mutableStateOf<MutableState<Boolean>?>(null)
     private var openToLanUpdateJob: Job? = null
     private var whitelistUpdateJob: Job? = null
     private var opsUpdateJob: Job? = null
@@ -143,7 +131,7 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
     //$$ var appliedServerResourcePack: Optional<ServerResourcePack>? = null
     //#endif
 
-    //#if MC>=11600
+    //#if MC >= 1.16 && MC < 26.2
     //$$ // For Mixin_ControlAreCommandsAllowed only
     //$$ var appliedCheatsEnabled: Boolean? = null
     //#endif
@@ -208,8 +196,6 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
     }
 
     init {
-        lastPlayed = readServerLastPlayedTime()
-
         effect(refHolder) {
             val openToLan = (openToLanSourceState() ?: return@effect)()
 
@@ -411,7 +397,10 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
             val cheatsEnabled = (cheatsEnabledSourceState() ?: return@effect)()
 
             server.coroutineScope.launch {
-                //#if MC >= 1.16
+                isCheatsControlledByState = false
+                //#if MC >= 26.2
+                //$$ server.setWorldAllowCommands(cheatsEnabled)
+                //#elseif MC >= 1.16
                 //$$ appliedCheatsEnabled = cheatsEnabled
                 //#else
                 server.worlds.firstOrNull()?.worldInfo?.setAllowCommands(cheatsEnabled);
@@ -420,6 +409,7 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
                 //#if MC >= 1.12
                 server.playerList.players.forEach { server.playerList.updatePermissionLevel(it) }
                 //#endif
+                isCheatsControlledByState = true
             }
         }
 
@@ -438,7 +428,7 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
     override fun setDifficultyLockedSource(source: MutableState<Boolean>) = difficultyLockedSourceState.set(source.memo().withSetter { source.set(it) })
     override fun setDefaultGameModeSource(source: MutableState<GameMode>) = defaultGameModeSourceState.set(source.memo().withSetter { source.set(it) })
     override fun setGameRulesSource(source: SuspendingMutableState<Map<UIdentifier, String>>) = gameRulesSourceState.set(source.memo().withSuspendingSetter { source.set(it) })
-    override fun setCheatsEnabledSource(source: State<Boolean>) = cheatsEnabledSourceState.set(source.memo())
+    override fun setCheatsEnabledSource(source: MutableState<Boolean>) = cheatsEnabledSourceState.set(source.memo().withSetter { source.set(it) })
 
     override val whitelist: State<Set<UUID>?> = State { whitelistSourceState()?.invoke() }
     override val openToLan: State<Boolean> = State { openToLanSourceState()?.invoke() == true }
@@ -550,6 +540,7 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
     var isDifficultyLockedControlledByState: Boolean = false
     var isDefaultGameModeControlledByState: Boolean = false
     var isGameRulesControlledByState: Boolean = false
+    var isCheatsControlledByState: Boolean = false
 
     private var previousIsServerPublic = false
     fun onServerTick() {
@@ -592,6 +583,13 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
     }
 
     // NOTE: Called from server main thread!
+    fun updateServerCheats(cheats: Boolean) {
+        coroutineScope.launch {
+            cheatsEnabledSourceState.getUntracked()?.set(cheats)
+        }
+    }
+
+    // NOTE: Called from server main thread!
     // Called when value changes are unknown, used in Mixin_SetGameRules 1.16 - 1.21.9
     //#if MC >= 1.16 && MC < 1.21.11
     //$$ fun updateServerGameRules() {
@@ -621,41 +619,6 @@ class McIntegratedServerManager(val server: IntegratedServer) : IntegratedServer
             //#else
             .getWorld(0).gameRules
             //#endif
-    }
-
-    private fun readServerLastPlayedTime(): Instant {
-        val normalizedWorldFolder = worldFolder.normalize()
-        val levelDatFile =
-            //#if MC >= 1.16
-            //$$ // We need to use level.dat_old in 1.16+ because the level.dat file has already been saved before this
-            //$$ normalizedWorldFolder.resolve("level.dat_old").takeIf { it.exists() } ?:
-            //#endif
-            normalizedWorldFolder.resolve("level.dat").takeIf { it.exists() }
-                ?: return Instant.MIN
-        return try {
-            val nbt = levelDatFile.inputStream().use {
-                //#if MC >= 1.20.4
-                //$$ // Max size from LevelStorage#readLevelProperties
-                //$$ NbtIo.readCompressed(it, NbtSizeTracker.of(0x6400000))
-                //#else
-                CompressedStreamTools.readCompressed(it)
-                //#endif
-            }
-            //#if MC >= 1.21.5
-            //$$ val data = nbt.getCompound("Data").getOrNull()
-            //$$ Instant.ofEpochMilli(data?.getLong("LastPlayed")?.getOrNull() ?: 0)
-            //#else
-            val data = nbt.getCompoundTag("Data")
-            Instant.ofEpochMilli(data.getLong("LastPlayed"))
-            //#endif
-        } catch (e: Exception) {
-            LOGGER.warn("An error occurred when reading last played time at ${normalizedWorldFolder}.", e)
-            Instant.MIN
-        }
-    }
-
-    companion object {
-        private val LOGGER = LoggerFactory.getLogger(McIntegratedServerManager::class.java)
     }
 }
 

@@ -38,7 +38,6 @@ import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.plus
 import gg.essential.elementa.dsl.provideDelegate
-import gg.essential.elementa.state.BasicState
 import gg.essential.event.essential.InitMainMenuEvent
 import gg.essential.event.gui.GuiDrawScreenEvent
 import gg.essential.event.gui.GuiOpenEvent
@@ -47,12 +46,11 @@ import gg.essential.gui.EssentialPalette
 import gg.essential.gui.common.MenuButton
 import gg.essential.gui.common.TextFlag
 import gg.essential.gui.common.bindConstraints
-import gg.essential.gui.common.or
 import gg.essential.gui.elementa.VanillaButtonConstraint.Companion.constrainTo
 import gg.essential.gui.elementa.VanillaButtonGroupConstraint.Companion.constrainTo
 import gg.essential.gui.elementa.state.v2.await
+import gg.essential.gui.elementa.state.v2.memo
 import gg.essential.gui.elementa.state.v2.stateOf
-import gg.essential.gui.elementa.state.v2.toV2
 import gg.essential.gui.layoutdsl.Modifier
 import gg.essential.gui.layoutdsl.color
 import gg.essential.gui.layoutdsl.hoverColor
@@ -77,7 +75,7 @@ import gg.essential.universal.UMinecraft
 import gg.essential.util.AutoUpdate
 import gg.essential.util.GuiUtil
 import gg.essential.util.findButtonByLabel
-import gg.essential.gui.util.pollingState
+import gg.essential.gui.util.pollingStateV2
 import gg.essential.network.connectionmanager.serverdiscovery.NewServerDiscoveryManager
 import gg.essential.network.connectionmanager.ConnectionManagerStatus
 import gg.essential.network.connectionmanager.suspension.suspensionModal
@@ -175,10 +173,14 @@ class PauseMenuDisplay {
                 height = 20.pixels
             } childOf window
 
-            val isCompact = BasicState(EssentialConfig.essentialMenuLayout == EssentialConfig.EssentialMenuLayout.MINIMAL) or bottomButton.pollingState {
-                    getRightSideMenuX(window, topButtonAndMultiplayer, fullRightMenuPixelWidth).getXPosition(window) +
+            val isNarrow = bottomButton.pollingStateV2 {
+                getRightSideMenuX(window, topButtonAndMultiplayer, fullRightMenuPixelWidth).getXPosition(window) +
                         fullRightMenuPixelWidth.value + rightMenuMinPadding >= window.getRight()
-                }
+            }
+            val isCompact = memo {
+                val isMinimal = EssentialConfig.essentialMenuLayoutState() == EssentialConfig.EssentialMenuLayout.MINIMAL
+                isMinimal || isNarrow()
+            }
 
             val rightContainer by UIContainer().constrain {
                 height = ChildBasedMaxSizeConstraint()
@@ -202,7 +204,7 @@ class PauseMenuDisplay {
             } childOf window
 
             val accountManager = AccountManager()
-            RightSideBarNew(menuType, proxyHandler, isCompact.toV2(), accountManager) childOf rightContainer
+            RightSideBarNew(menuType, proxyHandler, isCompact, accountManager) childOf rightContainer
 
             LeftSideBar(window, proxyHandler, topButtonAndMultiplayer, bottomButton, rightContainer, leftContainer) childOf leftContainer
 

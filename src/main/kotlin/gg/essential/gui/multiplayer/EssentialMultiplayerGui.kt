@@ -15,7 +15,6 @@ import gg.essential.Essential
 import gg.essential.config.EssentialConfig
 import gg.essential.connectionmanager.common.packet.telemetry.ClientTelemetryPacket
 import gg.essential.data.OnboardingData
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.components.UIContainer
 import gg.essential.elementa.components.UIImage
 import gg.essential.elementa.components.Window
@@ -24,19 +23,18 @@ import gg.essential.elementa.dsl.boundTo
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.constrain
 import gg.essential.elementa.dsl.pixels
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.common.EssentialTooltip
 import gg.essential.gui.common.MenuButton
 import gg.essential.gui.common.TextFlag
-import gg.essential.gui.common.modal.ConfirmDenyModal
-import gg.essential.gui.common.modal.configure
 import gg.essential.gui.elementa.VanillaButtonConstraint.Companion.constrainTo
 import gg.essential.gui.elementa.state.v2.ReferenceHolderImpl
 import gg.essential.gui.elementa.state.v2.mutableStateOf
 import gg.essential.gui.elementa.state.v2.onChange
 import gg.essential.gui.elementa.state.v2.stateOf
+import gg.essential.gui.modals.ShareActivityModal
 import gg.essential.gui.modals.ensurePrerequisites
-import gg.essential.gui.overlay.ModalManager
 import gg.essential.gui.serverdiscovery.VersionDownloadModal
 import gg.essential.mixins.ext.client.gui.acc
 import gg.essential.mixins.ext.client.gui.close
@@ -44,7 +42,7 @@ import gg.essential.mixins.ext.client.gui.essential
 import gg.essential.mixins.ext.client.gui.ext
 import gg.essential.mixins.ext.client.gui.refresh
 import gg.essential.mixins.ext.client.multiplayer.ext
-import gg.essential.mixins.ext.client.multiplayer.recommendedVersion
+import gg.essential.mixins.ext.client.multiplayer.recommendedServerVersion
 import gg.essential.mixins.ext.client.multiplayer.showDownloadIcon
 import gg.essential.network.connectionmanager.serverdiscovery.NewServerDiscoveryManager
 import gg.essential.universal.UScreen
@@ -52,7 +50,6 @@ import gg.essential.util.GuiUtil
 import gg.essential.util.McElementaExtractor
 import gg.essential.util.UDrawContext
 import gg.essential.util.createEssentialTooltip
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiButton
 import net.minecraft.client.gui.GuiMultiplayer
 import net.minecraft.client.gui.ServerSelectionList
@@ -75,8 +72,8 @@ class EssentialMultiplayerGui {
     private var initialized = false
 
     private lateinit var screen: GuiMultiplayer
-    private val width: Int get() = screen.width
-    private val height: Int get() = screen.height
+    private val widthMultiplayerScreen: Int get() = screen.width
+    private val heightMultiplayerScreen: Int get() = screen.height
     private val shouldShowServerPrivacyModal: Boolean get() = !OnboardingData.hasSeenFriendsOption() && OnboardingData.hasAcceptedTos()
     private lateinit var favouritesTabButton: GuiButton
     private lateinit var friendsTabButton: GuiButton
@@ -84,7 +81,7 @@ class EssentialMultiplayerGui {
     private lateinit var addToFavouritesButton: GuiButton
     private var refreshButton: GuiButton? = null
     private var closeButton: GuiButton? = null
-    private lateinit var featured: UIImage
+    private lateinit var featuredImage: UIImage
 
     private lateinit var essentialServerList: EssentialServerSelectionList
 
@@ -94,7 +91,7 @@ class EssentialMultiplayerGui {
     // fixme remove lateinit after feature flags are cleaned up
     lateinit var impressionTracker: NewServerDiscoveryManager.ImpressionTracker
 
-    private val window = Window(ElementaVersion.V10)
+    private val window = Window(ESSENTIAL_ELEMENTA_VERSION)
 
     private val tooltipParent = UIContainer() childOf window
 
@@ -108,16 +105,16 @@ class EssentialMultiplayerGui {
 
     private var tooltipHovered = false
 
-    fun initGui(screen: GuiMultiplayer) {
+    fun initMultiplayerGui(screen: GuiMultiplayer) {
         if (!EssentialConfig.essentialFull) return
         this.screen = screen
 
-        favouritesTabButton = makeButton(100, width / 2 - 154, 36, 100, 20, "Favorites")
-        friendsTabButton = makeButton(200, width / 2 - 50, 36, 100, 20, "Friends")
-        discoverTabButton = makeButton(300, width / 2 + 54, 36, 100, 20, "Discover")
+        favouritesTabButton = makeMultiplayerButton(100, widthMultiplayerScreen / 2 - 154, 36, 100, 20, "Favorites")
+        friendsTabButton = makeMultiplayerButton(200, widthMultiplayerScreen / 2 - 50, 36, 100, 20, "Friends")
+        discoverTabButton = makeMultiplayerButton(300, widthMultiplayerScreen / 2 + 54, 36, 100, 20, "Discover")
         addToFavouritesButton =
-            makeButton(400, width / 2 - 154, height - secondButtonRowYOffset, 100, 20, "Favorite")
-        featured = EssentialPalette.FEATURED_16X.create()
+            makeMultiplayerButton(400, widthMultiplayerScreen / 2 - 154, heightMultiplayerScreen - secondButtonRowYOffset, 100, 20, "Favorite")
+        featuredImage = EssentialPalette.FEATURED_16X.create()
 
         if (!initialized) {
             initialized = true
@@ -168,46 +165,28 @@ class EssentialMultiplayerGui {
             }
 
             if (shouldShowServerPrivacyModal) {
-                GuiUtil.pushModal { manager ->
-                    ShareActivityModal(manager).onPrimaryAction {
-                        OnboardingData.setSeenFriendsOption()
-                        EssentialConfig.sendServerUpdates = true
-                    }.onCancel {
-                        if (it) {
-                            OnboardingData.setSeenFriendsOption()
-                            EssentialConfig.sendServerUpdates = false
-                        }
-                    }
+                GuiUtil.launchModalFlow {
+                    val response = awaitModal { continuation -> ShareActivityModal(modalManager, continuation) }
+                    OnboardingData.setSeenFriendsOption()
+                    EssentialConfig.sendServerUpdates = response
                 }
             }
-
-            updateFriendsButton()
-
 
             // This is set by MixinGuiMultiplayer#essential$markRefresh, which occurs when the screen is being
             // refreshed. A refresh just re-displays a new instance of the screen, so if we initialized because
             // of that, we have to mark it as false again.
             isRefreshing = false
         }
-    }
 
-    class ShareActivityModal(manager: ModalManager) : ConfirmDenyModal(manager, false) {
-        init {
-            configure {
-                titleText = "Share your activity with friends?"
-                contentText = "Display the server or world you\n" +
-                        "are playing on to your friends in\n" +
-                        "the social and multiplayer menu."
-                contentTextColor = EssentialPalette.TEXT_MID_GRAY
-                primaryButtonText = "Yes"
-                cancelButtonText = "No"
-            }
-        }
+        // Since buttons are recreated every call, this also need to run every time.
+        // Otherwise, the button is not updated on the second call, causing a one frame flicker.
+        updateFriendsButton()
+
     }
 
     private val oldButtons = mutableListOf<GuiButton>()
 
-    fun setupButtons(
+    fun setupMultiplayerButtons(
         buttons: List<GuiButton>,
         addButton: (GuiButton) -> GuiButton,
         removeButton: (GuiButton) -> GuiButton
@@ -224,11 +203,11 @@ class EssentialMultiplayerGui {
         fun repositionJoinServerButton(makeSmall: Boolean, newText: String) {
             btnSelectServer.width = if (makeSmall) 75 else 100
             //#if MC==10809
-            //$$ btnSelectServer.xPosition = width / 2 - 154
-            //$$ btnSelectServer.yPosition = height - 42
+            //$$ btnSelectServer.xPosition = widthMultiplayerScreen / 2 - 154
+            //$$ btnSelectServer.yPosition = heightMultiplayerScreen - 42
             //#else
-            btnSelectServer.x = width / 2 - 154
-            btnSelectServer.y = height - 42
+            btnSelectServer.x = widthMultiplayerScreen / 2 - 154
+            btnSelectServer.y = heightMultiplayerScreen - 42
             //#endif
             //#if MC < 11400
             btnSelectServer.displayString = newText
@@ -249,8 +228,8 @@ class EssentialMultiplayerGui {
                 removeAllButtons()
                 repositionJoinServerButton(false, "Join Friend")
                 addButton(btnSelectServer)
-                refreshButton = addButton(makeButton(8, (width shr 1) - 50, height - 42, 100, 20, "Refresh"))
-                closeButton = addButton(makeButton(0, (width shr 1) + 54, height - 42, 100, 20, cancelButtonText))
+                refreshButton = addButton(makeMultiplayerButton(8, (widthMultiplayerScreen shr 1) - 50, heightMultiplayerScreen - 42, 100, 20, "Refresh"))
+                closeButton = addButton(makeMultiplayerButton(0, (widthMultiplayerScreen shr 1) + 54, heightMultiplayerScreen - 42, 100, 20, cancelButtonTextMultiplayer))
             }
             2 -> {
                 fun findButton(id: String) =
@@ -265,8 +244,8 @@ class EssentialMultiplayerGui {
                 findButton("selectServer.direct")?.also { addButton(it) }
                 findButton("selectServer.add")?.also { addButton(it) }
                 addButton(addToFavouritesButton)
-                refreshButton = addButton(makeButton(8, width / 2 - 50, height - secondButtonRowYOffset, 100, 20, "Refresh"))
-                closeButton = addButton(makeButton(0, width / 2 + 54, height - secondButtonRowYOffset, 100, 20, cancelButtonText))
+                refreshButton = addButton(makeMultiplayerButton(8, widthMultiplayerScreen / 2 - 50, heightMultiplayerScreen - secondButtonRowYOffset, 100, 20, "Refresh"))
+                closeButton = addButton(makeMultiplayerButton(0, widthMultiplayerScreen / 2 + 54, heightMultiplayerScreen - secondButtonRowYOffset, 100, 20, cancelButtonTextMultiplayer))
             }
         }
 
@@ -285,10 +264,10 @@ class EssentialMultiplayerGui {
         addToFavouritesButton.enabled =
             screen.acc.btnSelectServer.enabled
                 && EssentialConfig.currentMultiplayerTab == 2
-                && screen.acc.serverListSelector.selectedEntry?.let { !essentialServerList.isFavorite(it) } ?: false
+                && screen.acc.serverListSelector.selectedEntry?.let { !essentialServerList.isFavoriteServer(it) } ?: false
     }
 
-    fun onButtonClicked(button: GuiButton) {
+    fun onMultiplayerButtonClicked(button: GuiButton) {
         if (!EssentialConfig.essentialFull) return
         if (button.enabled) {
             when (button) {
@@ -300,7 +279,7 @@ class EssentialMultiplayerGui {
                 addToFavouritesButton -> {
                     val server = screen.acc.serverListSelector.selectedEntry ?: return
                     // Add the server to the favorites (vanilla server list)
-                    essentialServerList.addFavorite(server)
+                    essentialServerList.addFavoriteServer(server)
                     updateButtonState()
 
                     // Switch to Favorites tab, select server and scroll to it
@@ -330,7 +309,7 @@ class EssentialMultiplayerGui {
         }
     }
 
-    fun onConnectToServer(serverData: ServerData, ci: CallbackInfo) {
+    fun onConnectToServer(serverData: ServerData, ci: CallbackInfo, isFeatured: Boolean) {
         if (serverData.ext.showDownloadIcon) {
             showDownloadModal(serverData)
             ci.cancel()
@@ -338,7 +317,7 @@ class EssentialMultiplayerGui {
         }
 
         // We only want to send featured server join telemetry when they are joining a server from the featured tab
-        if (EssentialConfig.currentMultiplayerTab != 2) {
+        if (!isFeatured) {
             return
         }
 
@@ -370,7 +349,7 @@ class EssentialMultiplayerGui {
     }
 
     fun showDownloadModal(serverData: ServerData) {
-        serverData.ext.recommendedVersion?.let { version ->
+        serverData.ext.recommendedServerVersion?.let { version ->
             GuiUtil.pushModal { VersionDownloadModal(it, version) }
         }
     }
@@ -452,15 +431,15 @@ class EssentialMultiplayerGui {
         )
     }
 
-    private fun makeButton(id: Int, x: Int, y: Int, width: Int, height: Int, text: String): GuiButton {
+    private fun makeMultiplayerButton(id: Int, x: Int, y: Int, width: Int, height: Int, text: String): GuiButton {
         //#if MC <11400
         return GuiButton(id, x, y, width, height, text)
         //#elseif MC>=11903
         //$$ return ButtonWidget.builder(textLiteral(text)) {
-        //$$     onButtonClicked(it)
+        //$$     onMultiplayerButtonClicked(it)
         //$$ }.dimensions(x, y, width, height).build()
         //#else
-        //$$ return Button(x, y, width, height, textLiteral(text)) { onButtonClicked(it) }
+        //$$ return Button(x, y, width, height, textLiteral(text)) { onMultiplayerButtonClicked(it) }
         //#endif
     }
 
@@ -473,12 +452,14 @@ class EssentialMultiplayerGui {
         //#endif
     }
 
-    private val ServerSelectionList.selectedEntry
-        //#if MC>=11600
-        //$$ get() = (selected as? NormalEntry)?.serverData
-        //#else
-        get() = if (selected < 0) null else (getListEntry(selected) as? ServerListEntryNormal)?.serverData
-        //#endif
+    private val ServerSelectionList.selectedEntry: ServerData?
+        get() {
+            //#if MC>=11600
+            //$$ return (selected as? NormalEntry)?.serverData
+            //#else
+            return if (selected < 0) null else (getListEntry(selected) as? ServerListEntryNormal)?.serverData
+            //#endif
+        }
 
     companion object {
         // We need to keep track of if the screen is refreshing for telemetry purposes.
@@ -486,19 +467,21 @@ class EssentialMultiplayerGui {
         // if that instance is because of a refresh, or because the screen is actually being shown for the first time.
         var isRefreshing = false
 
-        val cancelButtonText =
+        val cancelButtonTextMultiplayer = run {
             //#if MC>=12002
             //$$ "Back"
             //#else
             "Cancel"
             //#endif
+        }
 
-        val secondButtonRowYOffset =
+        val secondButtonRowYOffset = run {
             //#if MC>=11904
             //$$ 30
             //#else
             28
             //#endif
+        }
 
         var serverListSeed: Long = 0
 

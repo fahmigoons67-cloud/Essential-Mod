@@ -130,7 +130,7 @@ class GatewayServicesManager(
 
             url(url)
             if (info.token != null) {
-                header("X-Token", info.token)
+                header("Authorization", "Bearer ${info.token}")
             }
         }
 

@@ -27,7 +27,8 @@ public class Mixin_MouseScrollEvent {
     private GuiScreenEvent.MouseInputEvent.Pre onHandleMouseInput(GuiScreenEvent.MouseInputEvent.Pre forgeEvent) {
         int scrollDelta = Mouse.getEventDWheel();
         if (scrollDelta != 0) {
-            MouseScrollEvent event = new MouseScrollEvent(scrollDelta, getScreen());
+            // See UniversalCraft#128 UScreen for divide reasoning
+            MouseScrollEvent event = new MouseScrollEvent(scrollDelta / 120.0, 0.0, getScreen());
             Essential.EVENT_BUS.post(event);
             if (event.isCancelled()) {
                 forgeEvent.setCanceled(true);

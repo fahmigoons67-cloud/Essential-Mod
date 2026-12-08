@@ -30,9 +30,19 @@ typealias Listener = () -> Unit
 
 object ResourceManagerUtil : IResourceManagerReloadListener {
     private val listeners = CopyOnWriteArrayList<Listener>()
+    private val endListeners = CopyOnWriteArrayList<Listener>()
 
     fun onResourceManagerReload(listener: Listener) {
         listeners.add(listener)
+    }
+
+    /**
+     * For listeners that need to execute after the resource manager has finished it's async reloading.
+     * Should only be important in modern versions where resource reloads are asynchronous and there may yet be usage
+     * of old resources when our regular listeners are called.
+     */
+    fun onResourceManagerReloadCompleted(listener: Listener) {
+        endListeners.add(listener)
     }
 
     fun getResource(location: ResourceLocation): IResource? {
@@ -74,8 +84,18 @@ object ResourceManagerUtil : IResourceManagerReloadListener {
         //#endif
     //#endif
         listeners.forEach(Listener::invoke)
-        //#if MC>11202
-        //$$ return stage.markCompleteAwaitingOthers(null)
+
+        //#if MC >= 1.16
+        //$$ val future: CompletableFuture<Void?> = stage.markCompleteAwaitingOthers(null)
+        //$$ return if (endListeners.isNotEmpty()) {
+        //$$     future.thenRunAsync({
+        //$$         endListeners.forEach(Listener::invoke)
+        //$$     }, gameExecutor)
+        //$$ } else {
+        //$$     future
+        //$$ }
+        //#else
+        endListeners.forEach(Listener::invoke)
         //#endif
     }
 }

@@ -13,15 +13,16 @@ package gg.essential.minecraftauth.util
 
 import gg.essential.minecraftauth.exception.AuthenticationException
 import gg.essential.util.httpCall
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 
 val JSON_MEDIA_TYPE = "application/json".toMediaType()
 
-fun Request.execute(): Pair<Int, String> {
-    return runBlocking {
+suspend fun Request.execute(): Pair<Int, String> {
+    return withContext(Dispatchers.IO) {
         val response = httpCall(this@execute)
         val code = response.code
         if (code == 429) {

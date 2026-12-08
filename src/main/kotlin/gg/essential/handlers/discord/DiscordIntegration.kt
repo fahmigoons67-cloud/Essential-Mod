@@ -25,6 +25,7 @@ import gg.essential.event.client.PostInitializationEvent
 import gg.essential.event.client.ReAuthEvent
 import gg.essential.gui.elementa.state.v2.ReferenceHolderImpl
 import gg.essential.gui.elementa.state.v2.memo
+import gg.essential.handlers.ShutdownHook
 import gg.essential.handlers.discord.activity.ActivityState
 import gg.essential.handlers.discord.activity.provider.ActivityStateProvider
 import gg.essential.handlers.discord.activity.provider.impl.GameActivityStateProvider
@@ -134,7 +135,7 @@ object DiscordIntegration {
             }
         }
 
-        Essential.getInstance().shutdownHookUtil().register(this::disconnect)
+        ShutdownHook.INSTANCE.register(this::disconnect)
     }
 
     /**

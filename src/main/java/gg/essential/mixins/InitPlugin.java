@@ -23,6 +23,15 @@ public class InitPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String s) {
         MixinExtrasBootstrap.init();
+        //#if FABRIC && MC < 26.3 || FORGELIKE && MC < 1.21.11
+        try {
+            Class.forName("gg.essential.lib.mixinextras.MixinExtrasBootstrap")
+                .getDeclaredMethod("init")
+                .invoke(null);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+        //#endif
     }
 
     @Override

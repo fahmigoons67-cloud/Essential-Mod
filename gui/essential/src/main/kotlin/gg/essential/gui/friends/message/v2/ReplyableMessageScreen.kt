@@ -27,7 +27,6 @@ import gg.essential.gui.common.shadow.EssentialUIText
 import gg.essential.gui.elementa.state.v2.ReferenceHolderImpl
 import gg.essential.gui.elementa.state.v2.State
 import gg.essential.gui.elementa.state.v2.add
-import gg.essential.gui.elementa.state.v2.combinators.and
 import gg.essential.gui.elementa.state.v2.combinators.zip
 import gg.essential.gui.elementa.state.v2.mapEach
 import gg.essential.gui.elementa.state.v2.memo

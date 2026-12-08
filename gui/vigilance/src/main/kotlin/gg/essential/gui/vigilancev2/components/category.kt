@@ -11,46 +11,31 @@
  */
 package gg.essential.gui.vigilancev2.components
 
-import gg.essential.elementa.components.ScrollComponent
 import gg.essential.gui.elementa.state.v2.*
-import gg.essential.gui.elementa.state.v2.combinators.and
-import gg.essential.gui.elementa.state.v2.combinators.isNotEmpty
 import gg.essential.gui.elementa.state.v2.combinators.map
 import gg.essential.gui.layoutdsl.*
 import gg.essential.gui.vigilancev2.Category
 
+fun LayoutScope.settingsCategory(category: State<Category>) {
+    settingsCategory(memo { listOf(category()) }.toListState(), stateOf(""))
+}
+
 fun LayoutScope.settingsCategory(
     categories: ListState<Category>,
-    currentCategoryName: State<String>,
-    searchState: MutableState<String>
-): ScrollComponent {
-    // if we are searching, then we need to show all subcategories
-    val isSearching = searchState.isNotEmpty()
-    val subcategories = memo {
-        val allCategories = categories()
-        val categoryName = currentCategoryName()
+    search: State<String>
+) {
+    val subcategories = categories.flatMap { it.subcategories }
+    val sectionsEmpty = subcategories.mapEach { it.settingsFilteredBy(search).map(List<*>::isEmpty) }
 
-        if (isSearching()) {
-            allCategories.flatMap { it.subcategories }
-        } else {
-            allCategories.first { it.name == categoryName }.subcategories
-        }
-    }.toListState()
-
-    val sectionsEmpty = subcategories.mapEach { it.settingsFilteredBy(searchState).map(List<*>::isEmpty) }
-    val isEmpty = stateBy { sectionsEmpty().all { it() } }
-
-    return scrollable(Modifier.fillParent(), vertical = true) {
-        column(
-            Modifier.fillWidth(padding = 10f).childBasedHeight(10f).alignVertical(Alignment.Start),
-            Arrangement.spacedBy(10f, FloatPosition.CENTER)
-        ) {
-            if_(isEmpty.and(searchState.isNotEmpty())) {
-                text("No matching settings found :(")
-            } `else` {
-                forEach(subcategories) {
-                    subcategory(it, searchState)
-                }
+    column(
+        Modifier.fillWidth(padding = 10f).childBasedHeight(10f).alignVertical(Alignment.Start),
+        Arrangement.spacedBy(10f, FloatPosition.CENTER)
+    ) {
+        if_({ sectionsEmpty().all { isEmpty -> isEmpty() } && search().isNotEmpty() }) {
+            text("No matching settings found :(")
+        } `else` {
+            forEach(subcategories) {
+                subcategory(it, search)
             }
         }
     }

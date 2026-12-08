@@ -15,7 +15,6 @@ import kotlinx.serialization.Serializable
 import java.util.*
 import kotlin.jvm.JvmName
 import kotlin.jvm.JvmStatic
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -89,11 +88,9 @@ data class Skin(
             ZURI_WIDE,
         )
         @JvmName("defaultFor")
-        @OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
         fun default(uuid: Uuid) = DEFAULT_SKINS[uuid.hashCode().mod(DEFAULT_SKINS.size)]
 
         @JvmName("defaultPre1_19_3For")
-        @OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
         fun defaultPre1_19_3(uuid: Uuid) =
             if ((uuid.hashCode() and 1) == 1) ALEX_SLIM else STEVE_WIDE
     }

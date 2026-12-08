@@ -18,6 +18,7 @@ import gg.essential.elementa.renderer.ImmediateElementaExtractor
 import gg.essential.elementa.renderer.PostProcessingRenderer
 import gg.essential.elementa.renderer.SpecialRenderer
 import gg.essential.event.render.RenderTickEvent
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.universal.UGraphics
 import gg.essential.universal.UResolution
 import gg.essential.universal.render.UGpuFormat
@@ -27,6 +28,11 @@ import gg.essential.universal.render.UGpuTextureView
 import gg.essential.universal.render.URenderPipeline
 import gg.essential.universal.vertex.UVertexConsumer
 import java.awt.Color
+
+//#if MC >= 26.4
+//$$ import net.minecraft.client.renderer.texture.ExternalTextureProvider
+//$$ import net.minecraft.client.renderer.texture.TextureResources
+//#endif
 
 //#if MC >= 1.21.11
 //$$ import com.mojang.blaze3d.systems.RenderSystem
@@ -42,7 +48,9 @@ import java.awt.Color
 
 //#if MC >= 1.21.2
 //$$ import net.minecraft.client.MinecraftClient
-//#if MC >= 1.21.6
+//#if MC >= 26.4
+//$$ import net.minecraft.client.gui.GuiPipeline
+//#elseif MC >= 1.21.6
 //$$ import net.minecraft.client.gl.RenderPipelines
 //#else
 //$$ import net.minecraft.client.render.RenderLayer
@@ -60,7 +68,7 @@ class McElementaExtractor @JvmOverloads constructor(
     override val guiScale: Float = UResolution.scaleFactor.toFloat(),
 ) : ElementaExtractor, AutoCloseable {
     override val version: ElementaVersion
-        get() = ElementaVersion.V11
+        get() = ESSENTIAL_ELEMENTA_VERSION
 
     //#if MC < 1.21.6
     private val immediate = ImmediateElementaExtractor(uDrawContext.matrixStack)
@@ -134,6 +142,13 @@ class McElementaExtractor @JvmOverloads constructor(
         //#if MC >= 1.21.6
         //$$ val textureManager = MinecraftClient.getInstance().textureManager
         //$$ val identifier = Identifier.of("essential", "__tmp_texture__")
+        //#if MC >= 26.4
+        //$$ textureManager.registerProvider(identifier, ExternalTextureProvider(TextureResources(
+        //$$     UGraphics.getPlatformAdapter().texture(texture.texture),
+        //$$     UGraphics.getPlatformAdapter().textureView(texture),
+        //$$     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST),
+        //$$ )))
+        //#else
         //$$ textureManager.registerTexture(identifier, object : AbstractTexture() {
         //$$     init {
         //$$         this.glTextureView = UGraphics.getPlatformAdapter().textureView(texture)
@@ -147,12 +162,17 @@ class McElementaExtractor @JvmOverloads constructor(
         //$$     }
         //$$     override fun close() {} // we don't want the later `destroyTexture` to close our texture
         //$$ })
+        //#endif
         //$$ // drawTexture accepts uWidth/vHeight as integers only, so we pass a huge texture size to it to attempt to
         //$$ // accurately represent our [0; 1] u/v coordinates as fractions of that number.
         //$$ // MC does its division using floats, those have 23-bits of precision, so we'll use a size close to that
         //$$ val textureSize = 1 shl 22
         //$$ uDrawContext.mc.drawTexture(
-        //$$     if (premultipliedAlpha) RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA else RenderPipelines.GUI_TEXTURED,
+            //#if MC >= 26.4
+            //$$ if (premultipliedAlpha) GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA else GuiPipeline.TEXTURED,
+            //#else
+            //$$ if (premultipliedAlpha) RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA else RenderPipelines.GUI_TEXTURED,
+            //#endif
         //$$     identifier,
         //$$     x1, y1,
         //$$     u1 * textureSize, v1 * textureSize,

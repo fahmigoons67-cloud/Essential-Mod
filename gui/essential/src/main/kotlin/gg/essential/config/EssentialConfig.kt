@@ -21,11 +21,12 @@ import gg.essential.gui.screenshot.toast.ScreenshotPreviewAction
 import gg.essential.gui.screenshot.toast.ScreenshotPreviewActionSlot
 import gg.essential.mod.vigilance2.Vigilant2
 import gg.essential.util.ESSENTIAL_ANALYTICS_AND_DATA_SHARING_URI
+import gg.essential.util.ESSENTIAL_PRIVACY_POLICY_URI
+import gg.essential.util.ESSENTIAL_TERMS_OF_USE_URI
 import gg.essential.util.GuiEssentialPlatform
 import gg.essential.util.GuiEssentialPlatform.Companion.platform
 import gg.essential.util.openInBrowser
 import gg.essential.vigilance.data.*
-import java.net.URI
 import kotlin.reflect.KProperty
 
 object EssentialConfig : Vigilant2(), GuiEssentialPlatform.Config {
@@ -708,8 +709,8 @@ object EssentialConfig : Vigilant2(), GuiEssentialPlatform.Config {
                     description = "Warning! Denying the terms of service and privacy policy will prevent you from being able to use most of Essential’s features."
                     label = "Deny"
                     links = listOf(
-                        "Terms of Service" to { openInBrowser(URI("https://essential.gg/terms-of-use")) },
-                        "Privacy Policy" to { openInBrowser(URI("https://essential.gg/privacy-policy")) },
+                        "Terms of Service" to { openInBrowser(ESSENTIAL_TERMS_OF_USE_URI) },
+                        "Privacy Policy" to { openInBrowser(ESSENTIAL_PRIVACY_POLICY_URI) },
                     )
                 }
             }

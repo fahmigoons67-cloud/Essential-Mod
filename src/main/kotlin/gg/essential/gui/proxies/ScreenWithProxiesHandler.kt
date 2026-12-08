@@ -11,9 +11,9 @@
  */
 package gg.essential.gui.proxies
 
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.UIComponent
 import gg.essential.elementa.components.Window
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.elementa.state.v2.MutableState
 import gg.essential.gui.elementa.state.v2.State
 import gg.essential.gui.overlay.Layer
@@ -76,7 +76,7 @@ class ScreenWithProxiesHandler(
 
         proxies.forEach { proxiesById[it.essentialId] = it }
 
-        val dummyWindow = Window(ElementaVersion.V10)
+        val dummyWindow = Window(ESSENTIAL_ELEMENTA_VERSION)
 
         // Setup initial layout
         val dummyComponents = ElementaComponents(proxyIds)

@@ -70,6 +70,6 @@ var ServerDataExt.showDownloadIcon
     get() = `essential$showDownloadIcon`
     set(value) { `essential$showDownloadIcon` = value }
 
-var ServerDataExt.recommendedVersion
+var ServerDataExt.recommendedServerVersion
     get() = `essential$recommendedVersion`
     set(value) { `essential$recommendedVersion` = value }

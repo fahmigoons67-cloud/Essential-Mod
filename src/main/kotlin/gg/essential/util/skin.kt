@@ -21,10 +21,8 @@ import kotlinx.coroutines.asExecutor
 import net.minecraft.client.Minecraft
 import java.util.concurrent.CompletableFuture
 import kotlin.collections.firstOrNull
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.toKotlinUuid
 
-@OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
 fun getSkinFromMinecraft(): CompletableFuture<Skin> {
     return CompletableFuture.supplyAsync(
         //#if MC>=12002

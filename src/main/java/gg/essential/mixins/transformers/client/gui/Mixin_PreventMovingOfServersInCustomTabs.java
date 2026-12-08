@@ -19,8 +19,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+// Has override file for 1.16+
+
 @Mixin(GuiMultiplayer.class)
 public abstract class Mixin_PreventMovingOfServersInCustomTabs {
+
     @Inject(method = "canMoveUp", at = @At("HEAD"), cancellable = true)
     public void canMoveUp(CallbackInfoReturnable<Boolean> returnable) {
         if (EssentialConfig.INSTANCE.getCurrentMultiplayerTab() != 0) returnable.setReturnValue(false);
@@ -31,9 +34,9 @@ public abstract class Mixin_PreventMovingOfServersInCustomTabs {
         if (EssentialConfig.INSTANCE.getCurrentMultiplayerTab() != 0) returnable.setReturnValue(false);
     }
 
-
     @ModifyExpressionValue(method = "keyTyped", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiMultiplayer;isShiftKeyDown()Z"))
     public boolean cancelShift(boolean original) {
         return EssentialConfig.INSTANCE.getCurrentMultiplayerTab() == 0 && original;
     }
+
 }

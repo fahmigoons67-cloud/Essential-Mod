@@ -23,7 +23,7 @@ import gg.essential.gui.elementa.state.v2.effect
 import gg.essential.gui.elementa.state.v2.memo
 import gg.essential.sps.WorldsManager
 import gg.essential.universal.ChatColor
-import gg.essential.util.MinecraftUtils
+import gg.essential.universal.UChat
 import gg.essential.util.Multithreading
 import me.kbrewster.eventbus.Subscribe
 import java.util.*
@@ -138,7 +138,7 @@ object EssentialCommandRegistry : CommandRegistry {
             val subCommands = command.subCommands.keys.sorted().let {
                 if (command.autoHelpSubcommand) listOf("help") + it else it
             }.joinToString(separator = "|")
-            MinecraftUtils.sendMessage("", "${ChatColor.RED}Usage: /${command.name} <$subCommands>")
+            UChat.chat("${ChatColor.RED}Usage: /${command.name} <$subCommands>")
             return
         }
 
@@ -196,18 +196,15 @@ object EssentialCommandRegistry : CommandRegistry {
     }
 
     private fun printCommandHelpMessage(command: Command) {
-        MinecraftUtils.sendMessage("", "${ChatColor.AQUA}Usage for /${command.name}:")
+        UChat.chat("${ChatColor.AQUA}Usage for /${command.name}:")
         command.uniqueSubCommands.forEach { (handler, ann) ->
             val usage = CommandParser.getHandlerUsage(command, handler)
             val description = ann.description
 
             if (description != "")
-                MinecraftUtils.sendMessage(
-                    "",
-                    "${ChatColor.RED}$usage ${ChatColor.GRAY}- ${ChatColor.ITALIC}$description"
-                )
+                UChat.chat("${ChatColor.RED}$usage ${ChatColor.GRAY}- ${ChatColor.ITALIC}$description")
             else
-                MinecraftUtils.sendMessage("", "${ChatColor.RED}$usage")
+                UChat.chat("${ChatColor.RED}$usage")
         }
     }
 }

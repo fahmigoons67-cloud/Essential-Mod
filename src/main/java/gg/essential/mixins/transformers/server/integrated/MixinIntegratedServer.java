@@ -29,7 +29,9 @@ import java.util.concurrent.TimeoutException;
 
 @Mixin(IntegratedServer.class)
 public abstract class MixinIntegratedServer extends MinecraftServer {
-    //#if MC >= 26.2
+    //#if MC >= 26.4
+    //$$ public MixinIntegratedServer() { super(null, null, null, null, null, null, null, null, null, false, null, 0); }
+    //#elseif MC >= 26.2
     //$$ public MixinIntegratedServer() { super(null, null, null, null, null, null, null, null, null, false, null); }
     //#elseif MC >= 26.1
     //$$ public MixinIntegratedServer() { super(null, null, null, null, null, null, null, null, null, false); }

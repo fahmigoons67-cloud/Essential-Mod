@@ -15,11 +15,8 @@ import gg.essential.Essential
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.account.factory.InitialSessionFactory
 import gg.essential.gui.account.factory.ManagedSessionFactory
-import gg.essential.gui.common.modal.DangerConfirmationEssentialModal
-import gg.essential.gui.common.modal.configure
 import gg.essential.gui.common.onSetValueAndNow
 import gg.essential.gui.elementa.state.v2.ListState
-import gg.essential.gui.elementa.state.v2.MutableState
 import gg.essential.gui.elementa.state.v2.ReferenceHolderImpl
 import gg.essential.gui.elementa.state.v2.await
 import gg.essential.gui.elementa.state.v2.awaitValue
@@ -27,10 +24,10 @@ import gg.essential.gui.elementa.state.v2.collections.TrackedList
 import gg.essential.gui.elementa.state.v2.collections.effectOnChange
 import gg.essential.gui.elementa.state.v2.mutableStateOf
 import gg.essential.gui.elementa.state.v2.toListState
+import gg.essential.gui.modals.RemoveAccountConfirmationModal
 import gg.essential.gui.notification.Notifications
 import gg.essential.gui.notification.error
 import gg.essential.gui.notification.iconAndMarkdownBody
-import gg.essential.gui.overlay.ModalManager
 import gg.essential.handlers.account.WebAccountManager
 import gg.essential.network.connectionmanager.ConnectionManagerStatus
 import gg.essential.universal.UMinecraft
@@ -38,16 +35,12 @@ import gg.essential.util.GuiUtil
 import gg.essential.util.USession
 import gg.essential.util.UuidNameLookup
 import gg.essential.util.colored
-import gg.essential.util.executor
-import gg.essential.util.logExceptions
 import gg.essential.util.raceOf
 import gg.essential.util.setSession
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 import java.util.*
-import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration.Companion.seconds
 
 class AccountManager {
@@ -84,20 +77,19 @@ class AccountManager {
     fun login(uuid: UUID) {
         val isSwitching = mutableStateOf(true)
         val modalManager = GuiUtil.pushModal { AccountSwitchingModal(it, isSwitching) }
-        refreshSession(uuid) { session, error ->
-            if (error == null) {
-                monitorSwitching(modalManager.coroutineScope, isSwitching, session.username)
-            } else {
+        modalManager.coroutineScope.launch {
+            val session = try {
+                refreshSession(uuid)
+            } catch (e: Exception) {
                 isSwitching.set(false)
-                Essential.logger.error("Account Error: $error")
+                Essential.logger.error("Account Error: $e")
                 Notifications.error("Account Error", "Something went wrong\nduring login.")
+                return@launch
             }
-            refreshAccounts()
-        }
-    }
+            val username = session.username
 
-    private fun monitorSwitching(coroutineScope: CoroutineScope, isSwitching: MutableState<Boolean>, username: String) {
-        coroutineScope.launch {
+            refreshAccounts()
+
             val connectionStatus = Essential.getInstance().connectionManager.connectionStatus
             // Stop switching if there is a connection error, cosmetics have finished loading or after a 10-second delay
             raceOf(
@@ -120,83 +112,47 @@ class AccountManager {
 
     /** Display a modal prompting the user to confirm if they want to remove the account which [uuid] belongs to */
     fun promptRemove(uuid: UUID, name: String) {
-        GuiUtil.pushModal { manager ->
-            RemoveAccountConfirmationModal(manager, name).onPrimaryAction {
+        GuiUtil.launchModalFlow {
+            val response = awaitModal { RemoveAccountConfirmationModal(modalManager, name, it) }
+            if (response) {
                 removeAccount(uuid)
             }
         }
     }
 
     /** Removes the account which [uuid] belongs to from the [AccountManager] */
-    fun removeAccount(uuid: UUID) {
+    suspend fun removeAccount(uuid: UUID) {
         Essential.getInstance().sessionFactories.filterIsInstance<ManagedSessionFactory>().forEach { it.remove(uuid) }
         refreshAccounts()
     }
 
     companion object {
-        /** Refresh the current session with the option to [force] refresh and specify an optional [callback]. */
-        @JvmStatic
-        @JvmOverloads
-        fun refreshCurrentSession(
-            force: Boolean = false,
-            callback: ((session: USession, throwable: Throwable?) -> Unit)? = null
-        ) {
-            refreshSession(USession.activeNow().uuid, force, callback)
-        }
+        /** Refresh the current session with the option to [force] refresh. */
+        suspend fun refreshCurrentSession(force: Boolean = false): USession =
+            refreshSession(USession.activeNow().uuid, force)
 
         /**
-         * Refresh a specific session belonging to [uuid] with the option to [force] refresh and specify a [callback].
+         * Refresh a specific session belonging to [uuid] with the option to [force] refresh.
          *
-         * [callback] receives the refreshed session if the session was refreshed or the current session if the session
-         * was unable to be refreshed, as well as the error if a valid session could not be found or an error occurred
-         * while refreshing the session.
+         * Returns the refreshed session.
+         * Throws if a valid session could not be found or an error occurred while refreshing the session.
          */
-        @JvmStatic
-        @JvmOverloads
-        fun refreshSession(
-            uuid: UUID,
-            force: Boolean = false,
-            callback: ((session: USession, throwable: Throwable?) -> Unit)? = null
-        ) {
-            val mc = UMinecraft.getMinecraft()
-
-            fun error(throwable: Throwable) {
-                Essential.logger.error("Failed to refresh session: ${throwable.message}", throwable)
-                callback?.invoke(USession.activeNow(), throwable)
-            }
-
+        suspend fun refreshSession(uuid: UUID, force: Boolean = false): USession {
             // Check if UUID is in the managed session factory first
             val factory =
                 Essential.getInstance().sessionFactories.find { uuid in it.sessions } as? ManagedSessionFactory
-            if (factory != null) {
+            val session = if (factory != null) {
                 // If so, then refresh the session
-                CompletableFuture.supplyAsync { factory.refresh(factory.sessions[uuid]!!, force) }
-                    .whenCompleteAsync({ session, error ->
-                        if (session != null) {
-                            Essential.logger.info("Successfully refreshed session token.")
-                            UMinecraft.getMinecraft().setSession(session)
-                            callback?.invoke(session, null)
-                        } else {
-                            error?.let { error(it) }
-                        }
-                    }, mc.executor)
-                    .logExceptions()
+                factory.refresh(factory.sessions[uuid]!!, force)
             } else {
                 // Otherwise, check if it's in the initial session, which we can simply activate
                 val initialSession =
                     Essential.getInstance().sessionFactories.find { uuid in it.sessions } as? InitialSessionFactory
-                        ?: return error(UnknownAccountException())
-                UMinecraft.getMinecraft().setSession(initialSession.sessions[uuid]!!)
-                callback?.invoke(initialSession.sessions[uuid]!!, null)
+                        ?: throw UnknownAccountException()
+                initialSession.sessions[uuid]!!
             }
-        }
-    }
-
-    class RemoveAccountConfirmationModal(manager: ModalManager, name: String) : DangerConfirmationEssentialModal(manager, "Remove", requiresButtonPress = false) {
-        init {
-            configure {
-                contentText = "Are you sure you want to remove the account $name?"
-            }
+            UMinecraft.getMinecraft().setSession(session)
+            return session
         }
     }
 

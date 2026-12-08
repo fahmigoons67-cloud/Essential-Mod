@@ -9,6 +9,7 @@
  * commercialize, or otherwise exploit, or create derivative works based
  * upon, this file or any other in this repository, all of which is reserved by Essential.
  */
+@file:UseSerializers(UuidAsStringSerializer::class)
 package gg.essential.gui.account.factory
 
 import com.mojang.authlib.exceptions.InvalidCredentialsException
@@ -19,32 +20,44 @@ import gg.essential.gui.account.MicrosoftUserAuthentication
 import gg.essential.gui.notification.Notifications
 import gg.essential.gui.notification.error
 import gg.essential.gui.notification.markdownBody
-import gg.essential.lib.gson.*
+import gg.essential.minecraftauth.exception.AuthenticationException
 import gg.essential.util.USession
+import gg.essential.util.UuidAsStringSerializer
 import gg.essential.util.colored
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import java.io.IOException
-import java.lang.reflect.Type
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.*
-import java.util.concurrent.locks.ReentrantReadWriteLock
-import kotlin.concurrent.read
-import kotlin.concurrent.write
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
 
 /** Provides sessions from Microsoft accounts (persisted in the given file, independent of official launcher). */
 class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Path) : ManagedSessionFactory {
 
-    private val gson = GsonBuilder().apply {
-        registerTypeAdapter(Instant::class.java, InstantSerializer())
-    }.create()
+    private val json = Json {
+        ignoreUnknownKeys = true
+        prettyPrint = true
+    }
 
-    private val lock = ReentrantReadWriteLock()
+    // MicrosoftUserAuthentication is not concurrency-safe, neither is our file saving method,
+    // so this lock must be held when either is accessed.
+    // IMPORTANT: This is only for concurrency. This does not mean that we're thread-safe!
+    //            All our methods assume that they're only used from a single thread.
+    private val lock = Mutex()
     private val state = getState(savePath)
 
     init {
@@ -58,7 +71,7 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
                     state.accounts.none { it.uuid == oldAccount.uuid }
                 }
             )
-            if (save()) {
+            if (saveBlockingUnchecked()) {
                 oldSavePath.deleteIfExists()
                 oldSavePath.resolveSibling("${oldSavePath.fileName}.bak").deleteIfExists()
                 LOGGER.info("Successfully migrated accounts")
@@ -71,10 +84,8 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
     private fun getState(path: Path): State {
         return if (Files.exists(path)) {
             try {
-                Files.newBufferedReader(path).use {
-                    gson.fromJson(it, State::class.java)
-                }
-            } catch (e: JsonSyntaxException) { // Caused by corrupted json
+                json.decodeFromString<State>(path.readText())
+            } catch (e: IllegalArgumentException) { // in case we change the schema but then the user downgrades again
                 try {
                     Files.move(
                         path,
@@ -93,11 +104,18 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
         }
     }
 
-    private fun save() = lock.write {
+    private suspend fun save() =
+        // Ignore parent job cancellation state. We must save even on errors because the old refresh token is no good if
+        // we've already used it to aquire a new one.
+        withContext(NonCancellable + Dispatchers.IO) {
+            check(lock.isLocked)
+            saveBlockingUnchecked()
+        }
 
+    private fun saveBlockingUnchecked(): Boolean {
         val tempFile = Files.createTempFile(savePath.parent, "essential-microsoft-accounts", ".json")
-        return@write try {
-            Files.write(tempFile, gson.toJson(state).toByteArray())
+        return try {
+            tempFile.writeText(json.encodeToString(state))
             try {
                 Files.move(tempFile, savePath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             } catch (e: FileSystemException) {
@@ -114,7 +132,7 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
         }
     }
 
-    override fun remove(uuid: UUID): Unit = lock.write {
+    override suspend fun remove(uuid: UUID): Unit = lock.withLock {
         val account = state.accounts.find { it.uuid == uuid } ?: return
 
         state.accounts.remove(account)
@@ -123,10 +141,10 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
         // TODO: maybe log out instead of just letting it expire, then again, it should be fine to just expire
     }
 
-    fun login(oAuthData: MicrosoftUserAuthentication.OAuthData): USession {
-        val userAuthService = MicrosoftUserAuthentication()
+    suspend fun login(oAuthData: MicrosoftUserAuthentication.OAuthData): USession {
+        val userAuthService = MicrosoftUserAuthentication.createFromOAuth(oAuthData)
 
-        val (profile, token) = userAuthService.logInViaOAuth(oAuthData)
+        val (profile, token) = userAuthService.logIn()
         val account = MicrosoftAccount(
             profile.id,
             profile.name,
@@ -134,7 +152,7 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
             userAuthService
         )
 
-        return lock.write {
+        return lock.withLock {
             state.accounts.removeIf { it.uuid == profile.id }
             state.accounts.add(account)
             save()
@@ -143,7 +161,7 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
         }
     }
 
-    override fun refresh(session: USession, force: Boolean): USession = lock.write {
+    override suspend fun refresh(session: USession, force: Boolean): USession = lock.withLock {
         val account = state.accounts.find { it.uuid == session.uuid } ?: throw InvalidCredentialsException()
 
         try {
@@ -160,14 +178,14 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
     }
 
     override val sessions: Map<UUID, USession>
-        get() = lock.read {
-            state.accounts.associate { it.uuid to it.toSession() }
-        }
+        get() = state.accounts.associate { it.uuid to it.toSession() }
 
+    @Serializable
     private data class State(
         val accounts: MutableList<MicrosoftAccount>
     )
 
+    @Serializable
     private data class MicrosoftAccount(
         val uuid: UUID,
         var name: String,
@@ -177,36 +195,23 @@ class MicrosoftAccountSessionFactory(private val savePath: Path, oldSavePath: Pa
         fun toSession() = USession(uuid, name, accessToken)
     }
 
-    private class InstantSerializer : JsonSerializer<Instant>, JsonDeserializer<Instant> {
-        override fun deserialize(json: JsonElement, typeOfT: Type, context: JsonDeserializationContext): Instant {
-            json as JsonObject
-            val seconds = json["seconds"].asLong
-            val nanos = json["nanos"].asLong
-            return Instant.ofEpochSecond(seconds, nanos)
-        }
-
-        override fun serialize(src: Instant, typeOfSrc: Type, context: JsonSerializationContext) = JsonObject().apply {
-            add("seconds", context.serialize(src.epochSecond))
-            add("nanos", context.serialize(src.nano))
-        }
-    }
-
     /**
      * If the user doesn't sign in to an account for 90 days, the root refresh token
      * of the chain will expire, and they will need to oauth again. To prevent this from
      * happening, we will automatically refresh the refresh token every 2 weeks.
      */
-    fun refreshRefreshTokensIfNecessary() = lock.write {
+    suspend fun refreshRefreshTokensIfNecessary() = lock.withLock {
         for (account in state.accounts) {
             val uuid = account.uuid
-            account.auth.expiryTime?.let {
+            account.auth.expiryTime.let {
                 val username = account.name
                 Essential.logger.debug("$username $uuid expires $it")
                 if (it.isBefore(Instant.now().plus(90 - 14, ChronoUnit.DAYS))) {
                     Essential.logger.info("Refreshing the refresh token for $username $uuid")
                     try {
                         account.auth.refreshRefreshToken()
-                    } catch (e: InvalidCredentialsException) {
+                    } catch (e: AuthenticationException) {
+                        LOGGER.warn("Failed to refresh token for $username ($uuid):", e)
                         Window.enqueueRenderOperation {
                             Notifications.error("Account Error", "") {
                                 markdownBody(

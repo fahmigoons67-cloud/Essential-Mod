@@ -50,7 +50,8 @@ import java.util.List;
 
 import static gg.essential.mixins.impl.client.gui.GuiDragDropEntryHandler.initServerIndicator;
 
-@Mixin(GuiMultiplayer.class)
+// Priority is set to ensure the initDragHandler() inject occurs before the identically targeted inject in MixinGuiMultiplayer
+@Mixin(value = GuiMultiplayer.class, priority = 999)
 public abstract class Mixin_DragDropUI_ServerSelectScreen extends GuiScreen implements EssentialPostScreenDrawHook,
         //#if MC>=11600
         //$$ EssentialGuiDraggableEntryScreen<ServerSelectionList.Entry> {
@@ -100,7 +101,8 @@ public abstract class Mixin_DragDropUI_ServerSelectScreen extends GuiScreen impl
         }
 
         int entryWidth = this.serverListSelector.getListWidth();
-        int entryLeft = width / 2 - entryWidth / 2 + 2;
+        int entryLeftBase = width / 2 - entryWidth / 2;
+        int entryLeft = entryLeftBase + 2;
         //#if MC>=12004
         //$$ int top = this.serverListWidget.getY();
         //$$ int bottom = this.serverListWidget.getBottom();
@@ -115,7 +117,33 @@ public abstract class Mixin_DragDropUI_ServerSelectScreen extends GuiScreen impl
         int bottom = this.serverListSelector.bottom;
         //#endif
 
-        guiDragHandler.drawDraggedEntryWithinBounds(event, entryWidth, slotHeight - 4, 5, 0, entryLeft, top + 2, entryLeft + entryWidth - 3, bottom);
+        guiDragHandler.drawDraggedEntryWithinBounds(
+                event,
+                entryWidth,
+                slotHeight - 4,
+                //#if MC >= 1.19.2
+                //$$ 6, // We need an extra pixel on newer versions
+                //#else
+                5,
+                //#endif
+                0,
+                //#if MC >= 1.19.2 && MC <= 1.21.8
+                //$$ // From 1.19.2 to 1.21.8, EntryListWidget.drawSelectionHighlight positions the outline at (width - rowWidth) / 2,
+                //$$ // while the content is aligned to getRowLeft() which uses width / 2 - rowWidth / 2.
+                //$$ // This means that at even widths the outline is offset by one pixel to the left, so we adjust our outline to match.
+                //$$ (width - entryWidth) / 2 - entryLeftBase,
+                //#else
+                0,
+                //#endif
+                entryLeft,
+                top + 2,
+                //#if MC >= 1.19.2
+                //$$ entryLeft + entryWidth - 2, // We need an extra pixel on newer versions
+                //#else
+                entryLeft + entryWidth - 3,
+                //#endif
+                bottom
+        );
     }
 
     @Inject(method = "initGui", at = @At(value = "HEAD"))
@@ -126,7 +154,8 @@ public abstract class Mixin_DragDropUI_ServerSelectScreen extends GuiScreen impl
         }
     }
 
-    @Inject(method = "initGui", at = @At(value = "TAIL"))
+    // Note: Needs to occur before an identical inject target in MixinGuiMultiplayer
+    @Inject(method = "initGui", at = @At(value = "RETURN"))
     private void initDragHandler(CallbackInfo ci) {
         if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
             guiDragHandler = new GuiDragDropEntryHandler<
@@ -235,9 +264,6 @@ public abstract class Mixin_DragDropUI_ServerSelectScreen extends GuiScreen impl
             //#else
             int slotIndex = this.serverListSelector.getSlotIndexFromScreenCoords((int) dragPos.x(), (int) dragPos.y());
             //#endif
-
-            // might be within the non-normal server slots
-            if (slotIndex >= serverList.size()) slotIndex = -1;
 
             guiDragHandler.placeIndicatorInListAtIndex(serverList, slotIndex, null, 0, 0);
         } else {

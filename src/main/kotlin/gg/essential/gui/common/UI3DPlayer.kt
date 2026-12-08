@@ -93,9 +93,12 @@ import kotlin.math.min
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import java.util.*
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
+
+//#if MC >= 26.4
+//$$ import net.minecraft.client.renderer.RenderPassLayouts
+//#endif
 
 //#if MC >= 26.3
 //#else
@@ -708,6 +711,9 @@ open class UI3DPlayer(
             //$$ entityRenderPass.prepareFrame(submitNodeStorage).use { frame ->
             //$$     RenderSystem.getDevice().createCommandEncoder().createRenderPass(
             //$$         { "Cosmetics" },
+                    //#if MC >= 26.4
+                    //$$ if (MinecraftRenderBackend.outputDepthTexture != null) RenderPassLayouts.COLOR_DEPTH else RenderPassLayouts.COLOR_ONLY,
+                    //#endif
             //$$         MinecraftRenderBackend.outputColorTexture!!,
             //$$         java.util.Optional.empty(),
             //$$         MinecraftRenderBackend.outputDepthTexture,
@@ -891,7 +897,6 @@ open class UI3DPlayer(
         restoreLighting()
     }
 
-    @OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
     private fun doDrawParticles(particleSystem: ParticleSystem) {
         val commandQueue = MinecraftRenderBackend.CommandQueue()
 
@@ -1002,7 +1007,6 @@ open class UI3DPlayer(
             //#endif
         }
 
-        @OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
         fun checkForUpdates() {
             // Check if the profile configured for this UI3DPlayer has changed
             val profileConfigured = player?.gameProfile?.wrapped() ?: profile.get() ?: EmulatedUI3DPlayer.getLocalGameProfile()

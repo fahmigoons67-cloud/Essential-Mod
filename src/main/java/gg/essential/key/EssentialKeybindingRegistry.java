@@ -167,12 +167,6 @@ public class EssentialKeybindingRegistry {
                 }
             });
 
-            if (MinecraftUtils.INSTANCE.isDevelopment()) {
-                new EssentialKeybinding("ESSENTIAL_DEBUG_KEY", CATEGORY, KEY_MINUS, true).withInitialPress(() ->
-                    Essential.getInstance().debugKeyFunction());
-
-                new EssentialKeybinding("TOGGLE_DEBUG", CATEGORY, KEY_BACKSLASH).withInitialPress(ExtensionsKt::toggleElementaDebug);
-            }
         }
 
         int cosmeticToggleKey = KEY_NONE;

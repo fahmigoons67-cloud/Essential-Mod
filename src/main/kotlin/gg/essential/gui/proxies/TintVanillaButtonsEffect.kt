@@ -55,6 +55,7 @@ class TintVanillaButtonsEffect {
         val areaToBeTinted = AreaToBeTinted(x1, y1, x2, y2)
         if (areaToBeTinted.invalid) return
 
+        flushMC(context)
         beforeDraw(context.matrixStack, areaToBeTinted)
     }
 
@@ -63,10 +64,15 @@ class TintVanillaButtonsEffect {
             if (::resources.isInitialized) resources.close()
             resources = Resources(this, area.width, area.height)
         }
-        resources.background.copyFrom(listOf(GpuTexture.CopyOp(
-            platform.outputColorTextureOverride ?: platform.mcFrameBufferColorTexture,
-            area.xViewport, area.yViewport, 0, 0, area.width, area.height
-        )))
+
+        val device = UGraphics.getDevice()
+        val mcFrameBufferColor = (platform.outputColorTextureOverride ?: platform.mcFrameBufferColorTexture).uc
+
+        device.copyTextureToTexture(
+            mcFrameBufferColor, area.xViewport, area.yViewport, 0, 0,
+            resources.background.uc, 0, 0, 0, 0,
+            area.width, area.height,
+        )
 
         // Clear the render target before we draw our content
         clear(matrixStack, area)
@@ -92,15 +98,20 @@ class TintVanillaButtonsEffect {
         val areaToBeTinted = AreaToBeTinted(x1, y1, x2, y2)
         if (areaToBeTinted.invalid) return
 
+        flushMC(context)
         afterDraw(context.matrixStack, areaToBeTinted, color)
     }
 
     private fun afterDraw(matrixStack: UMatrixStack, area: AreaToBeTinted, color: Color) {
+        val device = UGraphics.getDevice()
+        val mcFrameBufferColor = (platform.outputColorTextureOverride ?: platform.mcFrameBufferColorTexture).uc
+
         // collect the texture of the button to be tinted from the render target
-        resources.button.copyFrom(listOf(GpuTexture.CopyOp(
-            platform.outputColorTextureOverride ?: platform.mcFrameBufferColorTexture,
-            area.xViewport, area.yViewport, 0, 0, area.width, area.height
-        )))
+        device.copyTextureToTexture(
+            mcFrameBufferColor, area.xViewport, area.yViewport, 0, 0,
+            resources.button.uc, 0, 0, 0, 0,
+            area.width, area.height,
+        )
 
         // Get the coordinates of the component within the bounds of the screen in fractional MC pixels
         val x = area.xMC
@@ -110,11 +121,13 @@ class TintVanillaButtonsEffect {
 
 
         // blit the background texture to the framebuffer
-        (platform.outputColorTextureOverride ?: platform.mcFrameBufferColorTexture).copyFrom(listOf(GpuTexture.CopyOp(
-            resources.background, 0, 0, area.xViewport, area.yViewport, area.width, area.height
-        )))
+        device.copyTextureToTexture(
+            resources.background.uc, 0, 0, 0, 0,
+            mcFrameBufferColor, area.xViewport, area.yViewport, 0, 0,
+            area.width, area.height,
+        )
 
-        val averageCol = averageButtonColor(resources.button, 0, 0, area.width, area.height) ?: return
+        val averageCol = averageButtonColor(resources.button.uc, 0, 0, area.width, area.height) ?: return
 
         UBufferBuilder.create(UGraphics.DrawMode.QUADS, UGraphics.CommonVertexFormats.POSITION_TEXTURE_COLOR).also { buffer ->
             buffer.pos(matrixStack, x, y + height, 0.0).tex(0.0, 0.0).color(color).endVertex()

@@ -44,8 +44,11 @@ import net.minecraft.util.ResourceLocation
 import net.minecraft.util.SoundCategory
 import net.minecraft.util.SoundEvent
 import java.util.*
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.toJavaUuid
+
+//#if MC >= 26.4
+//$$ import net.minecraft.core.Holder
+//#endif
 
 //#if MC>=11600
 //$$ import kotlin.math.roundToInt
@@ -65,6 +68,9 @@ object EssentialSoundManager {
     @LoadsResources("/assets/essential/sounds.json")
     fun playSound(resourceLocation: ResourceLocation) {
         Minecraft.getMinecraft().soundHandler.playSound(PositionedSoundRecord.getMasterRecord(
+            //#if MC >= 26.4
+            //$$ Holder.direct(SoundEvent.createVariableRangeEvent(resourceLocation)),
+            //#else
             //#if MC>=11903
             //$$ SoundEvent.of(resourceLocation),
             //#elseif MC>=11202
@@ -73,11 +79,11 @@ object EssentialSoundManager {
             //$$ resourceLocation,
             //#endif
             1f
+            //#endif
         ))
 
     }
 
-    @OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
     @JvmOverloads
     fun playSound(
         event: ModelAnimationState.SoundEvent,
@@ -173,7 +179,12 @@ object EssentialSoundManager {
         }
 
         //#if MC>=11200
-        private val soundSet = SoundEventAccessor(identifier, null)
+        private val soundSet = SoundEventAccessor(
+            //#if MC < 26.4
+            identifier,
+            //#endif
+            null,
+        )
         //#else
         //$$ private val soundSet = object : SoundEventAccessorComposite(identifier, 1.0, 1.0, category) {
         //$$     override fun cloneEntry(): SoundPoolEntry = mcSound ?: SoundHandler.missing_sound
@@ -186,8 +197,13 @@ object EssentialSoundManager {
         //$$ override fun getSoundEvent(): WeighedSoundEvents = soundSet
         //#endif
         //#if MC>=11200
+        //#if MC >= 26.4
+        //$$ override fun resolveAndSelectSound(soundManager: SoundManager): Boolean = mcSound != null
+        //$$ override fun getSound(): Sound = mcSound!!
+        //#else
         override fun createAccessor(handler: SoundHandler): SoundEventAccessor = soundSet
         override fun getSound(): Sound = mcSound ?: SoundHandler.MISSING_SOUND
+        //#endif
         override fun getCategory(): SoundCategory = category
         //#else
         //$$ override fun `essential$createAccessor`(): SoundEventAccessorComposite = soundSet

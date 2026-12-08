@@ -64,9 +64,12 @@ val subprojects = listOf(
     ":lwjgl3",
     ":lwjgl3:impl",
     ":minecraft-auth",
+    ":mod",
     ":plasmo",
     ":pseudotcp",
     ":quic-connector",
+    ":services",
+    ":services-impls",
     ":slf4j-to-log4j",
     ":utils",
     ":vigilance2",
@@ -125,6 +128,7 @@ listOfNotNull(
     "26.3-fabric",
     "26.3-forge",
     "26.3-neoforge",
+    "26.4-fabric",
 ).forEach { version ->
     include(":$version")
     project(":$version").apply {

@@ -24,10 +24,10 @@ interface ManagedSessionFactory : SessionFactory {
      * not be called from the main thread.
      */
     @Throws(AuthenticationException::class)
-    fun refresh(session: USession, force: Boolean): USession
+    suspend fun refresh(session: USession, force: Boolean): USession
 
     /**
      * Removes the session associated with the given UUID from this factory. Does nothing if no such session exists.
      */
-    fun remove(uuid: UUID)
+    suspend fun remove(uuid: UUID)
 }

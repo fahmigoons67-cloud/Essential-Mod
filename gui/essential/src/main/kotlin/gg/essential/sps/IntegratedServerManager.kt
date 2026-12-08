@@ -68,7 +68,7 @@ interface IntegratedServerManager {
     /**
      * When the world was last played
      */
-    val lastPlayed: Instant
+    var lastPlayed: Instant
 
     fun setOpenToLanSource(source: State<Boolean>)
     fun setWhitelistSource(source: State<Set<UUID>>)
@@ -78,7 +78,7 @@ interface IntegratedServerManager {
     fun setDifficultyLockedSource(source: MutableState<Boolean>)
     fun setDefaultGameModeSource(source: MutableState<GameMode>)
     fun setGameRulesSource(source: SuspendingMutableState<Map<UIdentifier, String>>)
-    fun setCheatsEnabledSource(source: State<Boolean>)
+    fun setCheatsEnabledSource(source: MutableState<Boolean>)
 
     data class ServerResourcePack(val url: String, val checksum: String)
 

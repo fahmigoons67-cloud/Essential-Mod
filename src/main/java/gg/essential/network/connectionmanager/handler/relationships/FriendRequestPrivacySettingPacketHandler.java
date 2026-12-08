@@ -11,7 +11,7 @@
  */
 package gg.essential.network.connectionmanager.handler.relationships;
 
-import gg.essential.Essential;
+import gg.essential.config.EssentialConfig;
 import gg.essential.connectionmanager.common.packet.relationships.privacy.FriendRequestPrivacySettingPacket;
 import gg.essential.network.connectionmanager.handler.PacketHandler;
 import org.jetbrains.annotations.NotNull;
@@ -20,7 +20,7 @@ public class FriendRequestPrivacySettingPacketHandler implements PacketHandler<F
 
     @Override
     public void handle(@NotNull final FriendRequestPrivacySettingPacket packet) {
-        Essential.getInstance().config().setFriendRequestPrivacy(packet.getSetting().ordinal());
+        EssentialConfig.INSTANCE.setFriendRequestPrivacy(packet.getSetting());
     }
 
 }

@@ -24,9 +24,9 @@ import gg.essential.gui.common.modal.EssentialModal2
 import gg.essential.gui.elementa.state.v2.ListState
 import gg.essential.gui.elementa.state.v2.MutableState
 import gg.essential.gui.elementa.state.v2.State
+import gg.essential.gui.elementa.state.v2.combinators.bimapState
 import gg.essential.gui.elementa.state.v2.memo
 import gg.essential.gui.elementa.state.v2.mutableStateOf
-import gg.essential.gui.elementa.state.v2.onChange
 import gg.essential.gui.elementa.state.v2.toListState
 import gg.essential.gui.friends.state.PlayerActivity
 import gg.essential.gui.layoutdsl.Alignment
@@ -46,6 +46,7 @@ import gg.essential.gui.layoutdsl.height
 import gg.essential.gui.layoutdsl.hoverColor
 import gg.essential.gui.layoutdsl.hoverScope
 import gg.essential.gui.layoutdsl.image
+import gg.essential.gui.layoutdsl.maxHeight
 import gg.essential.gui.layoutdsl.onLeftClick
 import gg.essential.gui.layoutdsl.row
 import gg.essential.gui.layoutdsl.scrollable
@@ -67,7 +68,11 @@ import java.util.UUID
 class SelectPlayersModal(
     manager: ModalManager,
     private val title: String,
+    private val primaryButtonText: String,
     private val players: ListState<UUID>,
+    private val singleSelection: Boolean = false,
+    private val shrinkToEntrySize: Boolean = false,
+    private val hasSearchBar: Boolean = true,
     private val continuation: ModalFlow.ModalContinuation<List<UUID>?>,
 ) : EssentialModal2(manager) {
 
@@ -105,17 +110,23 @@ class SelectPlayersModal(
 
     override fun LayoutScope.layoutBody() {
         column(Modifier.fillWidth(), Arrangement.spacedBy(mainBodyColumnSpacing)) {
-            box(Modifier.fillWidth().height(mainBodySearchBarBoxHeight)) {
-                essentialInput(searchInput, icon = EssentialPalette.SEARCH_7X, iconAndInputPadding = 3f, modifier = Modifier.shadow(Color.BLACK))
+            if (hasSearchBar) {
+                box(Modifier.fillWidth().height(mainBodySearchBarBoxHeight)) {
+                    essentialInput(searchInput, icon = EssentialPalette.SEARCH_7X, iconAndInputPadding = 3f, modifier = Modifier.shadow(Color.BLACK))
+                }
             }
             scroller = scrollable(
-                Modifier.fillWidth().height(136f),
+                Modifier.fillWidth().then(if (shrinkToEntrySize) Modifier.maxHeight(136f) else Modifier.height(136f)),
                 vertical = true
             ) {
-                column(Modifier.fillWidth().alignVertical(Alignment.Start), Arrangement.spacedBy(2f)) {
-                    forEach(displayedPlayers) { friend ->
-                        entry(friend.first, friend.second)
+                if_({ displayedPlayers().isNotEmpty() }) {
+                    column(Modifier.fillWidth().alignVertical(Alignment.Start), Arrangement.spacedBy(2f)) {
+                        forEach(displayedPlayers) { friend ->
+                            entry(friend.first, friend.second)
+                        }
                     }
+                } `else` {
+                    text("No players found", Modifier.color(EssentialPalette.TEXT).shadow(Color.BLACK))
                 }
             }.apply {
                 removeEffect<ScissorEffect>()
@@ -127,25 +138,32 @@ class SelectPlayersModal(
 
     override fun LayoutScope.layoutBodyScrollBar() {
         column(Modifier.alignHorizontal(Alignment.Start), Arrangement.spacedBy(mainBodyColumnSpacing)) {
-            spacer(height = mainBodySearchBarBoxHeight)
+            if (hasSearchBar) {
+                spacer(height = mainBodySearchBarBoxHeight)
+            }
             layoutBodyScrollBarImpl(scroller)
         }
     }
 
     override fun LayoutScope.layoutButtons() {
-        primaryButton("Add Members", Modifier.fillWidth(), disabled = State { selectedPlayers().isEmpty() }) {
-            replaceWith(continuation.resume(selectedPlayers.getUntracked()))
+        val selection = State { selectedPlayers().filter { it in players() } }
+        primaryButton(primaryButtonText, Modifier.fillWidth(), disabled = { selection().isEmpty() }) {
+            replaceWith(continuation.resume(selection.getUntracked()))
         }
     }
 
     private fun LayoutScope.entry(uuid: UUID, name: State<String>) {
-        val isSelected = mutableStateOf(uuid in selectedPlayers.getUntracked()).apply {
-            onChange(this@SelectPlayersModal) { selected ->
-                selectedPlayers.set {
-                    if (selected) it + uuid else it - uuid
+        val isSelected: MutableState<Boolean> = selectedPlayers.bimapState(
+            { it.contains(uuid) },
+            { selected ->
+                if (selected) {
+                    if (singleSelection) listOf(uuid) else selectedPlayers.getUntracked() + uuid
+                } else {
+                    if (singleSelection) listOf() else selectedPlayers.getUntracked() - uuid
                 }
             }
-        }
+        )
+
         box(Modifier.height(19f).fillWidth().color(EssentialPalette.BUTTON_HIGHLIGHT).hoverColor(EssentialPalette.GRAY_OUTLINE_BUTTON_OUTLINE).shadow(Color.BLACK).hoverScope()) {
             box(Modifier.fillParent(padding = 1f).color(EssentialPalette.COMPONENT_BACKGROUND_HIGHLIGHT).hoverColor(EssentialPalette.BUTTON_HIGHLIGHT)) {
                 row(Modifier.fillWidth(padding = 4f).childBasedMaxHeight(), Arrangement.SpaceBetween) {
@@ -165,8 +183,15 @@ class SelectPlayersModal(
 
 }
 
-suspend fun ModalFlow.selectPlayersModal(title: String, players: ListState<UUID>): List<UUID>? {
+suspend fun ModalFlow.selectPlayersModal(
+    title: String,
+    primaryButtonText: String,
+    players: ListState<UUID>,
+    shrinkToEntrySize: Boolean = false,
+    hasSearchBar: Boolean = true,
+): List<UUID>? {
     return awaitModal { continuation ->
-        SelectPlayersModal(modalManager, title, players, continuation)
+        SelectPlayersModal(modalManager, title, primaryButtonText, players, false, shrinkToEntrySize, hasSearchBar, continuation)
     }
 }
+

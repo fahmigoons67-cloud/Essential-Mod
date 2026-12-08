@@ -28,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class Mixin_PreventThirdPartyReloadOnCustomTab {
     @Inject(method = "updateOnlineServers", at = @At("HEAD"), cancellable = true)
     private void preventThirdPartyReloadOnCustomTab(ServerList serverList, CallbackInfo ci) {
+
         int currentTab = EssentialConfig.INSTANCE.getCurrentMultiplayerTab();
         if (currentTab != 0) {
             ci.cancel();

@@ -15,7 +15,12 @@ import gg.essential.elementa.components.Window
 import gg.essential.elementa.events.UIClickEvent
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.common.ContextOptionMenu
+import gg.essential.gui.common.modal.DangerConfirmationEssentialModal
+import gg.essential.gui.common.modal.configure
 import gg.essential.gui.modals.ensurePrerequisites
+import gg.essential.gui.notification.Notifications
+import gg.essential.gui.notification.error
+import gg.essential.gui.overlay.ModalManager
 import gg.essential.gui.overlay.launchModalFlow
 import gg.essential.gui.sendCheckmarkNotification
 import gg.essential.gui.skin.createSkinShareModal
@@ -56,8 +61,16 @@ fun handleSkinRightClick(skin: Item.SkinItem, wardrobeState: WardrobeState, even
 
     if (wardrobeState.skinsManager.skins.get().size > 1) {
         options.add(ContextOptionMenu.Divider)
-        options.add(ContextOptionMenu.Option("Delete", EssentialPalette.TRASH_9X, hoveredColor = EssentialPalette.TEXT_WARNING) {
-            wardrobeState.skinsManager.openDeleteSkinModal(skin.id, wardrobeState.outfitManager)
+        options.add(ContextOptionMenu.Option("Delete", EssentialPalette.TRASH_9X, hoveredColor = EssentialPalette.TEXT_WARNING) action@{
+            val skin = wardrobeState.skinsManager.getSkin(skin.id).getUntracked() ?: return@action
+            if (wardrobeState.outfitManager.outfits.getUntracked().any { it.skinId == skin.id }) {
+                Notifications.error("Can’t delete skin", "Skin is currently used on one or more outfits.")
+                return@action
+            }
+            val manager = platform.createModalManager()
+            manager.queueModal(
+                DeleteSkinModal(manager, skin.name).onPrimaryAction { wardrobeState.skinsManager.deleteSkin(skin.id) }
+            )
         })
     }
 
@@ -66,4 +79,10 @@ fun handleSkinRightClick(skin: Item.SkinItem, wardrobeState: WardrobeState, even
         Window.of(event.currentTarget),
         *options.toTypedArray()
     )
+}
+
+class DeleteSkinModal(manager: ModalManager, name: String) : DangerConfirmationEssentialModal(manager, "Delete", false) {
+    init {
+        configure { contentText = "Are you sure you want to delete\n${name}?" }
+    }
 }

@@ -1,0 +1,12 @@
+com.mojang.blaze3d.pipeline.RenderPipeline com.mojang.renderpearl.api.pipeline.RenderPipeline
+com.mojang.blaze3d.pipeline.ShaderSource com.mojang.renderpearl.api.pipeline.ShaderSource
+com.mojang.blaze3d.vertex.VertexFormat com.mojang.renderpearl.api.vertex.VertexFormat
+com.mojang.blaze3d.vertex.VertexFormatElement com.mojang.renderpearl.api.vertex.VertexFormatElement
+net.minecraft.client.gui.screens.PauseScreen lambda$createPauseMenu$10() lambda$createPauseMenu$11()
+net.minecraft.client.renderer.entity.player.AvatarRenderer submitHand() renderHand()
+net.minecraft.client.renderer.entity.player.AvatarRenderer submitRightHand() renderRightHand()
+net.minecraft.client.renderer.entity.player.AvatarRenderer submitLeftHand() renderLeftHand()
+net.minecraft.client.renderer.pipeline.RenderPipelines net.minecraft.client.renderer.RenderPipelines
+net.minecraft.client.renderer.texture.TextureHandle net.minecraft.client.renderer.texture.AbstractTexture
+net.minecraft.client.renderer.texture.TextureHandle textureView() getTextureView()
+net.minecraft.client.gui.components.AbstractWidget isHighlighted() isHoveredOrFocused()

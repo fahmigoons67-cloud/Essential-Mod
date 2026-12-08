@@ -17,13 +17,11 @@ import dev.folomeev.kotgl.matrix.vectors.Vec3
 import gg.essential.model.ParticleSystem
 import gg.essential.model.backend.RenderBackend
 import java.util.UUID
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.toKotlinUuid
 
 // Needed for java call in Mixin_RenderParticleSystemOfClientWorld & others, due to value class parameter 'lightOverride'.
 // Also consumes a Java UUID instead of a Kotlin UUID for a similar reason, avoids having to call `toKotlinUuid` from
 // Java.
-@OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
 fun ParticleSystem.render(
     matrixStack: UMatrixStack,
     cameraPos: Vec3,

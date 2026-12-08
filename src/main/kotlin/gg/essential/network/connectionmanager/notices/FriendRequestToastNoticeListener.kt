@@ -11,65 +11,43 @@
  */
 package gg.essential.network.connectionmanager.notices
 
-import gg.essential.api.gui.Slot
-import gg.essential.gui.EssentialPalette
-import gg.essential.gui.notification.Notifications
-import gg.essential.gui.notification.content.ConfirmDenyNotificationActionComponent
-import gg.essential.gui.notification.markdownBody
-import gg.essential.network.connectionmanager.ConnectionManager
+import gg.essential.elementa.state.v2.ReferenceHolder
+import gg.essential.gui.elementa.state.v2.collections.effectOnChange
+import gg.essential.gui.elementa.state.v2.filter
+import gg.essential.gui.elementa.state.v2.mapEach
+import gg.essential.gui.elementa.state.v2.mapList
+import gg.essential.gui.elementa.state.v2.memo
+import gg.essential.gui.notification.showFriendRequestNotification
+import gg.essential.network.connectionmanager.relationship.RelationshipManager
 import gg.essential.notices.NoticeType
-import gg.essential.notices.model.Notice
-import gg.essential.util.UUIDUtil
-import gg.essential.util.colored
-import gg.essential.util.thenAcceptOnMainThread
+import gg.essential.util.UuidNameLookup
 import java.util.*
 
 class FriendRequestToastNoticeListener(
-    private val connectionManager: ConnectionManager,
-    private val noticeManager: NoticesManager,
-) : NoticeListener {
-
-    override fun noticeAdded(notice: Notice) {
-        if (notice.type != NoticeType.FRIEND_REQUEST_TOAST) {
-            return
+    private val noticesManager: NoticesManager,
+    private val relationshipManager: RelationshipManager,
+    private val socialMenuNewFriendRequestNoticeManager: SocialMenuNewFriendRequestNoticeManager,
+) {
+    private val notices = noticesManager.activeNotices.filter { it.type == NoticeType.FRIEND_REQUEST_TOAST }
+        .mapEach { notice ->
+            val uuid = UUID.fromString(notice.metadata["uuid"] as String)
+            val name = UuidNameLookup.nameState(uuid, null)
+            memo { ResolvedNotice(notice.id, uuid, name() ?: return@memo null) }
         }
-        val uuid = UUID.fromString(notice.metadata["uuid"] as? String ?: return)
-        UUIDUtil.getName(uuid).thenAcceptOnMainThread { name ->
-            Notifications.pushPersistentToast(
-                title = "Friend Request",
-                message = "",
-                action = {},
-                close = {},
-            ) {
-                markdownBody("${name.replace("_", "\\_").colored(EssentialPalette.TEXT_HIGHLIGHT)} wants to be your friend.")
-                val component = ConfirmDenyNotificationActionComponent(
-                    confirmTooltip = "Accept",
-                    denyTooltip = "Decline",
-                    confirmAction = {
-                        connectionManager.relationshipManager.acceptFriend(uuid)
-                        connectionManager.socialMenuNewFriendRequestNoticeManager.clearUnseenFriendRequests(uuid)
-                    },
-                    denyAction = {
-                        connectionManager.relationshipManager.denyFriend(uuid)
-                        connectionManager.socialMenuNewFriendRequestNoticeManager.clearUnseenFriendRequests(uuid)
-                    },
-                    dismissNotification = dismissNotification,
-                )
-                withCustomComponent(
-                    slot = Slot.ICON,
-                    component = EssentialPalette.ENVELOPE_9X7.create()
-                )
-                withCustomComponent(
-                    slot = Slot.ACTION,
-                    component = component,
-                )
-            }
-            noticeManager.dismissNotice(notice.id)
-        }
-    }
+        .mapList { list -> list.mapNotNull { it() } }
 
-    override fun noticeRemoved(notice: Notice) {
-    }
+    private class ResolvedNotice(val id: String, val uuid: UUID, val name: String)
 
-    override fun onConnect() {}
+    fun hookUp(refHolder: ReferenceHolder) {
+        notices.effectOnChange(refHolder, add = { (_, notice) ->
+            showFriendRequestNotification(notice.uuid, notice.name, accept = {
+                relationshipManager.acceptFriend(notice.uuid)
+                socialMenuNewFriendRequestNoticeManager.clearUnseenFriendRequests(notice.uuid)
+            }, reject = {
+                relationshipManager.denyFriend(notice.uuid)
+                socialMenuNewFriendRequestNoticeManager.clearUnseenFriendRequests(notice.uuid)
+            })
+            noticesManager.dismissNotice(notice.id)
+        }, remove = {})
+    }
 }

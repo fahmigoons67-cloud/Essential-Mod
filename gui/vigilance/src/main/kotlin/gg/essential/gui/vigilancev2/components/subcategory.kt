@@ -33,7 +33,7 @@ fun LayoutScope.subcategory(subcategory: SubCategory, searchState: State<String>
     }
 }
 
-private fun LayoutScope.subCategoryHeader(name: String) {
+fun LayoutScope.subCategoryHeader(name: String) {
     box(Modifier.fillWidth().childBasedMaxHeight()) {
         box(Modifier.color(VigilancePalette.SUBCATEGORY_DIVIDER).height(1f).fillWidth())
 

@@ -23,7 +23,7 @@ import gg.essential.universal.UMinecraft
 import gg.essential.universal.UScreen
 import gg.essential.util.GuiUtil
 
-class McSuspensionManager(connectionManager: ConnectionManager) : SuspensionManager(connectionManager) {
+class McSuspensionManager(connectionManager: ConnectionManager) : ModSuspensionManagerImpl(connectionManager) {
 
     init {
         Essential.EVENT_BUS.register(this)

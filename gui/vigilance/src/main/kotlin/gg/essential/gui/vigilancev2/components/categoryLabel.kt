@@ -13,11 +13,11 @@ package gg.essential.gui.vigilancev2.components
 
 import gg.essential.gui.elementa.state.v2.MutableState
 import gg.essential.gui.elementa.state.v2.State
-import gg.essential.gui.elementa.state.v2.combinators.map
+import gg.essential.gui.elementa.state.v2.memo
 import gg.essential.gui.elementa.state.v2.stateBy
 import gg.essential.gui.elementa.state.v2.stateOf
 import gg.essential.gui.layoutdsl.*
-import gg.essential.gui.vigilancev2.Category
+import gg.essential.gui.vigilancev2.Page
 import gg.essential.gui.vigilancev2.palette.VigilancePalette
 import gg.essential.universal.USound
 import gg.essential.vigilance.utils.onLeftClick
@@ -43,14 +43,18 @@ fun vigilanceCategoryTextColor(selected: State<Boolean> = stateOf(false)): Modif
     }
 }
 
-fun LayoutScope.categoryLabel(category: Category, currentCategoryName: MutableState<String>, modifier: Modifier = Modifier) {
+fun LayoutScope.pageLabel(
+    page: Page,
+    currentPage: MutableState<Page>,
+    modifier: Modifier = Modifier
+) {
     row(Modifier.hoverScope().then(modifier)) {
-        val selected = currentCategoryName.map { it == category.name }
-        text(category.name, vigilanceCategoryTextColor(selected))
+        val selected = memo { currentPage() === page }
+        text(page.name, vigilanceCategoryTextColor(selected))
     }.onLeftClick {
         it.stopPropagation()
 
         USound.playButtonPress()
-        currentCategoryName.set(category.name)
+        currentPage.set(page)
     }
 }

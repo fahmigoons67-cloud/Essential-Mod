@@ -32,5 +32,9 @@ public abstract class Mixin_FixCheatsAndOpPermissions extends MinecraftServer im
         return original;
     }
 
+    //#if MC >= 26.4
+    //$$ Mixin_FixCheatsAndOpPermissions() { super(null, null, null, null, null, null, null, null, null, false, null, 0); }
+    //#else
     Mixin_FixCheatsAndOpPermissions() { super(null, null, null, null, null, null, null, null, null, false, null); }
+    //#endif
 }

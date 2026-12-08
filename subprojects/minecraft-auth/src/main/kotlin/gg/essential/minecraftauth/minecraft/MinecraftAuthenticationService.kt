@@ -42,7 +42,7 @@ object MinecraftAuthenticationService {
      * @throws AuthenticationException.Ratelimited When the API returns a 429 status code.
      */
     @Throws(MinecraftAuthenticationException::class)
-    fun authenticateWithXbox(token: String, userHash: String): MinecraftTokenResponse {
+    suspend fun authenticateWithXbox(token: String, userHash: String): MinecraftTokenResponse {
         val request = MinecraftAuthenticationRequest("XBL3.0 x=$userHash;$token")
         val (status, content) = Request.Builder().url(AUTHENTICATION_URI)
             .header("Accept", "application/json")
@@ -76,7 +76,7 @@ object MinecraftAuthenticationService {
      * @throws AuthenticationException.Ratelimited When the API returns a 429 status code.
      */
     @Throws(MinecraftAuthenticationException::class)
-    fun getProfile(accessToken: String): MinecraftProfileResponse {
+    suspend fun getProfile(accessToken: String): MinecraftProfileResponse {
         val (status, content) = Request.Builder().url(PROFILE_URI)
             .addHeader("Authorization", "Bearer $accessToken")
             .addHeader("Accept", "application/json").get().build().execute()

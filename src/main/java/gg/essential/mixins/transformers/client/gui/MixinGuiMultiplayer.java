@@ -60,6 +60,7 @@ import java.util.List;
 //$$ import net.minecraft.client.gui.screen.multiplayer.MultiplayerServerListWidget;
 //#endif
 
+// Note: if changing priority see Mixin_DragDropUI_ServerSelectScreen first
 @Mixin(GuiMultiplayer.class)
 public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultiplayerExt, EssentialPostScreenDrawHook {
 
@@ -90,6 +91,12 @@ public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultip
     @Shadow
     protected abstract void refreshServerList();
 
+    @Shadow
+    private GuiButton btnEditServer;
+    @Shadow
+    private GuiButton btnDeleteServer;
+    @Shadow
+    private ServerSelectionList serverListSelector;
     @Unique
     private final EssentialMultiplayerGui essentialGui = new EssentialMultiplayerGui();
 
@@ -111,8 +118,14 @@ public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultip
 
     @Inject(method = "initGui", at = @At("RETURN"))
     private void initEssentialGui(CallbackInfo ci) {
-        essentialGui.initGui((GuiMultiplayer) (Object) this);
-        essentialGui.setupButtons(
+        // Note: an inject in Mixin_DragDropUI_ServerSelectScreen needs to happen before this call
+        initCommon();
+    }
+
+    @Unique
+    private void initCommon() {
+        essentialGui.initMultiplayerGui((GuiMultiplayer) (Object) this);
+        essentialGui.setupMultiplayerButtons(
             //#if MC>=11700
             //$$ CollectionsKt.filterIsInstance(this.children(), ButtonWidget.class),
             //$$ this::addDrawableChild,
@@ -127,12 +140,7 @@ public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultip
     //#if MC>=12109
     //$$ @Inject(method = "refreshWidgetPositions", at = @At("RETURN"))
     //$$ private void essential$updateButtonPositions(CallbackInfo ci) {
-    //$$     essentialGui.initGui((MultiplayerScreen) (Object) this);
-    //$$     essentialGui.setupButtons(
-    //$$             CollectionsKt.filterIsInstance(this.children(), ButtonWidget.class),
-    //$$             this::addDrawableChild,
-    //$$             this::removeButton
-    //$$     );
+    //$$     initCommon();
     //$$ }
     //#endif
 
@@ -148,6 +156,7 @@ public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultip
     //$$ }
     //#endif
 
+    @Unique
     private GuiButton removeButton(GuiButton button) {
         //#if MC>=11700
         //$$ this.remove(button);
@@ -160,58 +169,75 @@ public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultip
         return button;
     }
 
-    //#if MC>=12109
+    //#if MC >= 1.21.9
     //$$ @ModifyArg(method = "<init>", index = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/widget/ThreePartsLayoutWidget;<init>(Lnet/minecraft/client/gui/screen/Screen;II)V"))
     //$$ private int shiftListDown$threePartsLayout(int headerHeight) {
-    //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         headerHeight += 32;
-    //$$     }
-    //$$     return headerHeight;
-    //$$ }
-    //$$ @Shadow @Final private ThreePartsLayoutWidget field_62178;
-    //$$ @Inject(method = "<init>", at = @At("RETURN"))
-    //$$ private void shiftListDown$title(CallbackInfo ci) {
-    //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         Positioner positioner = ((ThreePartsLayoutWidgetAccessor) this.field_62178)
-    //$$             .getHeader()
-    //$$             .getMainPositioner();
-    //$$         // Old versions had the title at 20 from the top of the screen. Now it is centered within the header.
-    //$$         // This math results in the new title position being consistent with those versions.
-    //$$         int titleOffset = 20 + 9 + 20 - 32;
-    //$$         positioner.marginBottom(positioner.toImpl().marginBottom + 32 - titleOffset);
-    //$$     }
-    //$$ }
-    //#elseif MC>=12004
+    //#elseif MC >= 1.20.4
     //$$ @WrapOperation(method = "init", at = @At(value = "NEW", target = LIST_WIDGET_INIT))
     //$$ private MultiplayerServerListWidget shiftListDown$new(MultiplayerScreen screen, MinecraftClient client, int width, int height, int y, int itemHeight, Operation<MultiplayerServerListWidget> original) {
-    //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         height -= 32;
-    //$$         y += 32;
-    //$$     }
-    //$$     return original.call(screen, client, width, height, y, itemHeight);
-    //$$ }
-    //$$
-    //$$ @WrapOperation(method = "init", at = @At(value = "INVOKE", target = SET_DIMENSIONS))
-    //$$ private void shiftListDown$update(MultiplayerServerListWidget widget, int width, int height, int x, int y, Operation<Void> original) {
-    //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         height -= 32;
-    //$$         y += 32;
-    //$$     }
-    //$$     original.call(widget, width, height, x, y);
-    //$$ }
     //#else
     @ModifyArg(method = "initGui", at = @At(value = "INVOKE", target = LIST_WIDGET_INIT), index = 4)
     private int shiftListDown$new(int topSpace) {
-        if (!EssentialConfig.INSTANCE.getEssentialFull()) return topSpace;
-        return topSpace + 32;
+    //#endif
+        if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
+            //#if MC >= 1.21.9
+            //$$ headerHeight += 32;
+            //#elseif MC >= 1.20.4
+            //$$ height -= 32;
+            //$$ y += 32;
+            //#else
+            topSpace += 32;
+            //#endif
+        }
+
+        //#if MC >= 1.21.9
+        //$$ return headerHeight;
+        //#elseif MC >= 1.20.4
+        //$$ return original.call(screen, client, width, height, y, itemHeight);
+        //#else
+        return topSpace;
+        //#endif
     }
 
+    //#if MC >= 1.21.9
+    //$$ @Shadow @Final private ThreePartsLayoutWidget field_62178;
+    //#endif
+
+    //#if MC >= 1.21.9
+    //$$ @Inject(method = "<init>", at = @At("RETURN"))
+    //$$ private void shiftListDown$title(CallbackInfo ci) {
+    //#elseif MC >= 1.20.4
+    //$$ @WrapOperation(method = "init", at = @At(value = "INVOKE", target = SET_DIMENSIONS))
+    //$$ private void shiftListDown$update(MultiplayerServerListWidget widget, int width, int height, int x, int y, Operation<Void> original) {
+    //#else
     @ModifyArg(method = "initGui", at = @At(value = "INVOKE", target = SET_DIMENSIONS), index = 2)
     private int shiftListDown$update(int topSpace) {
-        if (!EssentialConfig.INSTANCE.getEssentialFull()) return topSpace;
-        return topSpace + 32;
-    }
     //#endif
+        if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
+            //#if MC >= 1.21.9
+            //$$ Positioner positioner = ((ThreePartsLayoutWidgetAccessor) this.field_62178)
+            //$$     .getHeader()
+            //$$     .getMainPositioner();
+            //$$ // Old versions had the title at 20 from the top of the screen. Now it is centered within the header.
+            //$$ // This math results in the new title position being consistent with those versions.
+            //$$ int titleOffset = 20 + 9 + 20 - 32;
+            //$$ positioner.marginBottom(positioner.toImpl().marginBottom + 32 - titleOffset);
+            //#elseif MC >= 1.20.4
+            //$$ height -= 32;
+            //$$ y += 32;
+            //#else
+            topSpace += 32;
+            //#endif
+        }
+
+        //#if MC < 1.21.9
+        //#if MC >= 1.20.4
+        //$$ original.call(widget, width, height, x, y);
+        //#else
+        return topSpace;
+        //#endif
+        //#endif
+    }
 
     @WrapWithCondition(method = "updateScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/ServerSelectionList;updateNetworkServers(Ljava/util/List;)V"))
     private boolean suppressLanServersOnEssentialTabs(ServerSelectionList self, List<LanServerInfo> lanServers) {
@@ -232,8 +258,8 @@ public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultip
 
     //#if MC<11600
     @Inject(method = "actionPerformed", at = @At("HEAD"))
-    private void onButtonClicked(GuiButton button, CallbackInfo ci) {
-        essentialGui.onButtonClicked(button);
+    private void onMultiplayerButtonClicked(GuiButton button, CallbackInfo ci) {
+        essentialGui.onMultiplayerButtonClicked(button);
     }
     //#endif
 
@@ -266,7 +292,8 @@ public abstract class MixinGuiMultiplayer extends GuiScreen implements GuiMultip
 
     @Inject(method = "connectToServer", at = @At("HEAD"), cancellable = true)
     private void essential$onConnectToServer(ServerData server, CallbackInfo ci) {
-        essentialGui.onConnectToServer(server, ci);
+        essentialGui.onConnectToServer(server, ci, EssentialConfig.INSTANCE.getCurrentMultiplayerTab() == 2);
+
     }
 
     @Inject(method = "onGuiClosed", at = @At("HEAD"))

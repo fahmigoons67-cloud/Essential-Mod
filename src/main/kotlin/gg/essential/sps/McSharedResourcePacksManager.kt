@@ -35,12 +35,12 @@ import java.io.IOException
 import java.nio.file.Path
 
 //#if MC <= 1.12.2
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.components.UIBlock
 import gg.essential.elementa.components.Window
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.provideDelegate
 import gg.essential.elementa.utils.withAlpha
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.layoutdsl.Modifier
 import gg.essential.gui.layoutdsl.color
 import gg.essential.gui.layoutdsl.fillParent
@@ -137,11 +137,11 @@ class McSharedResourcePacksManager(
         //#endif
         (holder as SharedResourcePacksHolder).`essential$setSharedResourcePacks`(packs)
         //#if MC>=11600
-        //$$ //#if FORGE && MC<11700
+        //#if FORGE && MC<11700
         //$$ // Forge wants us to use its selective reload method, but that makes no sense when adding/removing entire
         //$$ // packs with unknown content. They also removed it again in MC 1.17.
         //$$ @Suppress("DEPRECATION")
-        //$$ //#endif
+        //#endif
         //$$ mc.reloadResources().await()
         //#else
         mc.refreshResources()
@@ -160,7 +160,7 @@ class McSharedResourcePacksManager(
         GlStateManager.loadIdentity()
         GlStateManager.translate(0.0f, 0.0f, -200.0f)
 
-        val window = Window(ElementaVersion.V11)
+        val window = Window(ESSENTIAL_ELEMENTA_VERSION)
         val background by UIBlock().apply {
             layoutAsBox(Modifier.fillParent().color(Color.BLACK.withAlpha(150))) {
                 text("Loading Resource Packs...")

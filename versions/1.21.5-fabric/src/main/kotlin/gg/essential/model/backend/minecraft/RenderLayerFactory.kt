@@ -29,6 +29,13 @@ import net.minecraft.client.render.VertexFormats
 import net.minecraft.util.Identifier
 import net.minecraft.util.TriState
 
+//#if MC >= 26.4
+//$$ import net.minecraft.client.renderer.rendertype.RenderTypes
+//$$ import com.mojang.renderpearl.api.pipeline.DepthStencilState
+//$$ import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant
+//$$ import net.minecraft.client.renderer.pipeline.variant.ParticleRenderPipelineVariant
+//#endif
+
 //#if MC >= 26.3
 //$$ import com.mojang.renderpearl.api.pipeline.ShaderType
 //#endif
@@ -65,6 +72,7 @@ abstract class RenderLayerFactory : RenderLayer("dummy", 0, false, false, {}, {}
 //#endif
     companion object {
 
+        //#if MC < 26.4
         //#if FABRIC || FORGE
         private fun RenderPipeline.toBuilder(): RenderPipeline.Builder = RenderPipeline.builder().copyFrom(this)
 
@@ -137,15 +145,20 @@ abstract class RenderLayerFactory : RenderLayer("dummy", 0, false, false, {}, {}
             }
         }
         //#endif
+        //#endif
 
         fun createEmissiveArmorLayer(texture: Identifier): RenderLayer =
             createRenderLayer(
                 "armor_translucent_emissive",
                 //#if MC>=12111
+                //#if MC >= 26.4
+                //$$ RenderSetup.builder { oitStage -> RenderPipelines.entity(RenderPipelines.EntityParameters(EntityRenderPipelineVariant.EYES, oitStage)) }
+                //#else
                 //$$ RenderSetup.builder(RenderPipelines.ENTITY_EYES)
                     //#if MC >= 26.3
                     //$$ .setOitPipelines(RenderPipelines.OIT_EYES)
                     //#endif
+                //#endif
                 //$$     .crumbling()
                 //$$     .translucent()
                 //$$     .texture("Sampler0", texture)
@@ -164,6 +177,7 @@ abstract class RenderLayerFactory : RenderLayer("dummy", 0, false, false, {}, {}
                 //#endif
             )
 
+        //#if MC < 26.4
         private val entityTranslucentCullPipeline = RenderPipelines.ENTITY_TRANSLUCENT.toBuilder()
             .withCull(true)
             .apply {
@@ -183,8 +197,12 @@ abstract class RenderLayerFactory : RenderLayer("dummy", 0, false, false, {}, {}
             //#if FABRIC
             .assignIrisProgram {{ IrisProgram.ENTITIES_TRANSLUCENT }}
             //#endif
+        //#endif
 
         fun createEntityTranslucentCullLayer(texture: Identifier): RenderLayer =
+            //#if MC >= 26.4
+            //$$ RenderTypes.entityTranslucentCull(texture)
+            //#else
             createRenderLayer(
                 "entity_translucent_cull",
                 //#if MC>=12111
@@ -211,7 +229,17 @@ abstract class RenderLayerFactory : RenderLayer("dummy", 0, false, false, {}, {}
                     .build(true)
                 //#endif
             )
+            //#endif
 
+        //#if MC >= 26.4
+        //$$ private val additiveParticlePipelineVariant = ParticleRenderPipelineVariant(
+        //$$     "additive",
+        //$$     ColorTargetState(BlendFunction.LIGHTNING),
+        //$$     DepthStencilState.DEFAULT,
+        //$$     true,
+        //$$     true,
+        //$$ )
+        //#else
         private val particleAdditivePipeline = RenderPipelines.TRANSLUCENT_PARTICLE.toBuilder()
             //#if MC >= 26.1
             //$$ .withColorTargetState(ColorTargetState(BlendFunction.LIGHTNING))
@@ -222,6 +250,7 @@ abstract class RenderLayerFactory : RenderLayer("dummy", 0, false, false, {}, {}
             //#if FABRIC
             .assignIrisProgram {{ IrisProgram.PARTICLES_TRANSLUCENT }}
             //#endif
+        //#endif
 
         //#if MC >= 1.21.9 && MC < 26.3
         //#if MC>=12111
@@ -240,13 +269,25 @@ abstract class RenderLayerFactory : RenderLayer("dummy", 0, false, false, {}, {}
 
         fun createParticleLayer(renderPass: ParticleEffect.RenderPass): RenderLayer {
             val texture = (renderPass.texture as MinecraftTexture).identifier
+            //#if MC >= 26.4
+            //$$ val pipelineVariant = when (renderPass.material) {
+            //$$     Cutout -> ParticleRenderPipelineVariant.OPAQUE
+            //$$     Blend -> ParticleRenderPipelineVariant.TRANSLUCENT
+            //$$     Add -> additiveParticlePipelineVariant
+            //$$ }
+            //#else
             val pipeline = when (renderPass.material) {
                 Cutout -> RenderPipelines.OPAQUE_PARTICLE
                 Blend -> RenderPipelines.TRANSLUCENT_PARTICLE
                 Add -> particleAdditivePipeline
             }
+            //#endif
 
-            //#if MC>=12111
+            //#if MC >= 26.4
+            //$$ val builder = RenderSetup.builder { oitStage -> RenderPipelines.particle(RenderPipelines.ParticleParameters(pipelineVariant, oitStage)) }
+            //$$     .withTexture("Sampler0", texture)
+            //$$     .useLightmap()
+            //#elseif MC >= 1.21.11
             //$$ val builder = RenderSetup.builder(pipeline)
             //$$     .texture("Sampler0", texture)
             //$$     .useLightmap()

@@ -14,13 +14,15 @@ package gg.essential.util.image.bitmap
 import gg.essential.model.util.Color
 import gg.essential.universal.UImage
 
-class UImageBitmap(val image: UImage) : Bitmap {
+class UImageBitmap(val image: UImage) : MutableBitmap {
     override val width: Int
         get() = image.getWidth()
     override val height: Int
         get() = image.getHeight()
 
     override fun get(x: Int, y: Int): Color = Color.rgba(image.getPixelRGBA(x, y).toUInt())
+
+    override fun set(x: Int, y: Int, color: Color) = image.setPixelRGBA(x, y, color.rgba.toInt())
 
     override fun mutableCopy(): MutableBitmap {
         val copy = Bitmap.ofSize(width, height)

@@ -13,11 +13,15 @@ package gg.essential.network.connectionmanager.media
 
 import com.sparkuniverse.toolbox.chat.model.Channel
 import gg.essential.gui.elementa.state.v2.ListState
+import gg.essential.gui.screenshot.LocalScreenshot
+import gg.essential.gui.screenshot.RemoteScreenshot
 import gg.essential.gui.screenshot.ScreenshotId
 import gg.essential.gui.screenshot.ScreenshotInfo
 import gg.essential.gui.screenshot.ScreenshotUploadToast
 import gg.essential.handlers.screenshot.ClientScreenshotMetadata
 import gg.essential.media.model.Media
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Path
@@ -37,6 +41,20 @@ interface IScreenshotManager {
     fun deleteMedia(mediaId: String, localPath: Path?)
 
     fun handleScreenshotEdited(source: ScreenshotId, originalMetadata: ClientScreenshotMetadata, screenshot: BufferedImage, favorite: Boolean): File
+    suspend fun handleScreenshotEdited(source: ScreenshotId, newImage: BufferedImage): ScreenshotId {
+        val newFile = withContext(Dispatchers.IO) {
+            handleScreenshotEdited(
+                source,
+                when (source) {
+                    is LocalScreenshot -> screenshotMetadataManager.getOrCreateMetadata(source.path)
+                    is RemoteScreenshot -> ClientScreenshotMetadata(source.media)
+                },
+                newImage,
+                false,
+            )
+        }
+        return LocalScreenshot(newFile.toPath())
+    }
 
     fun upload(path: Path, metadata: ClientScreenshotMetadata?, onProgress: Consumer<ScreenshotUploadToast.ToastProgress>): CompletableFuture<Media>
 

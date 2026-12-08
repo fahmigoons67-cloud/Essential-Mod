@@ -15,7 +15,6 @@ import gg.essential.Essential;
 import gg.essential.connectionmanager.common.packet.Packet;
 import gg.essential.connectionmanager.common.packet.connection.*;
 import gg.essential.connectionmanager.common.packet.partner.ServerPartneredModsPopulatePacket;
-import gg.essential.connectionmanager.common.packet.multiplayer.ServerMultiplayerJoinServerPacket;
 import gg.essential.connectionmanager.common.packet.relationships.ServerUuidNameMapPacket;
 import gg.essential.elementa.state.v2.ReferenceHolder;
 import gg.essential.event.client.PostInitializationEvent;
@@ -32,12 +31,11 @@ import gg.essential.network.connectionmanager.cosmetics.CosmeticsManager;
 import gg.essential.network.connectionmanager.cosmetics.EmoteWheelManager;
 import gg.essential.network.connectionmanager.cosmetics.OutfitManager;
 import gg.essential.network.connectionmanager.cosmetics.PacketHandlers;
-import gg.essential.network.connectionmanager.features.DisabledFeaturesManager;
+import gg.essential.network.connectionmanager.features.DisabledFeaturesManagerImpl;
 import gg.essential.network.connectionmanager.handler.PacketHandler;
 import gg.essential.network.connectionmanager.handler.connection.ClientConnectionDisconnectPacketHandler;
 import gg.essential.network.connectionmanager.handler.connection.ServerConnectionReconnectPacketHandler;
 import gg.essential.network.connectionmanager.handler.mojang.ServerUuidNameMapPacketHandler;
-import gg.essential.network.connectionmanager.handler.multiplayer.ServerMultiplayerJoinServerPacketHandler;
 import gg.essential.network.connectionmanager.ice.IceManager;
 import gg.essential.network.connectionmanager.ice.IceManagerMcImpl;
 import gg.essential.network.connectionmanager.knownservers.KnownServersManager;
@@ -45,8 +43,8 @@ import gg.essential.network.connectionmanager.media.ScreenshotManager;
 import gg.essential.network.connectionmanager.notices.CosmeticNotices;
 import gg.essential.network.connectionmanager.notices.FriendRequestToastNoticeListener;
 import gg.essential.network.connectionmanager.notices.GiftedCosmeticNoticeListener;
+import gg.essential.network.connectionmanager.notices.ModNoticesManagerImpl;
 import gg.essential.network.connectionmanager.notices.NoticeBannerManager;
-import gg.essential.network.connectionmanager.notices.NoticesManager;
 import gg.essential.network.connectionmanager.notices.PersistentToastNoticeListener;
 import gg.essential.network.connectionmanager.notices.SaleNoticeManager;
 import gg.essential.network.connectionmanager.notices.SocialMenuNewFriendRequestNoticeManager;
@@ -54,13 +52,15 @@ import gg.essential.network.connectionmanager.profile.ProfileManager;
 import gg.essential.network.connectionmanager.profile.SuspensionDisconnectHandler;
 import gg.essential.network.connectionmanager.relationship.RelationshipManager;
 import gg.essential.network.connectionmanager.serverdiscovery.NewServerDiscoveryManager;
+import gg.essential.network.connectionmanager.skins.ModSkinsManagerImpl;
 import gg.essential.network.connectionmanager.skins.PlayerSkinLookup;
 import gg.essential.network.connectionmanager.skins.SkinsManager;
+import gg.essential.network.connectionmanager.skins.SkinsManagerImpl;
 import gg.essential.network.connectionmanager.social.RulesManager;
 import gg.essential.network.connectionmanager.social.SocialManager;
 import gg.essential.network.connectionmanager.subscription.SubscriptionManager;
 import gg.essential.network.connectionmanager.suspension.McSuspensionManager;
-import gg.essential.network.connectionmanager.suspension.SuspensionManager;
+import gg.essential.network.connectionmanager.telemetry.ModTelemetryManagerImpl;
 import gg.essential.network.connectionmanager.telemetry.TelemetryGatherer;
 import gg.essential.network.connectionmanager.telemetry.TelemetryManager;
 import gg.essential.sps.McIntegratedServerManager;
@@ -94,9 +94,9 @@ public class ConnectionManager extends ConnectionManagerKt {
     @NotNull
     private final GatewayServicesManager gatewayServicesManager;
     @NotNull
-    private final NoticesManager noticesManager;
+    private final ModNoticesManagerImpl noticesManager;
     @NotNull
-    private final DisabledFeaturesManager disabledFeaturesManager;
+    private final DisabledFeaturesManagerImpl disabledFeaturesManager;
     @NotNull
     private final SubscriptionManager subscriptionManager;
     @NotNull
@@ -114,19 +114,18 @@ public class ConnectionManager extends ConnectionManagerKt {
     @NotNull
     private final ScreenshotManager screenshotManager;
     @NotNull
-    private final TelemetryManager telemetryManager;
+    private final ModTelemetryManagerImpl telemetryManager;
     @NotNull
     private final TelemetryGatherer telemetryGatherer;
     //@NotNull
     private /*final*/ CoinsManager coinsManager;
     //@NotNull
-    private /*final*/ SkinsManager skinsManager;
+    private /*final*/ SkinsManagerImpl skinsManager;
     @NotNull
     private final OutfitManager outfitManager;
     @NotNull
     private final EmoteWheelManager emoteWheelManager;
-    // @NotNull
-    private /* final */ NewServerDiscoveryManager newServerDiscoveryManager;
+    private /* final */ NewServerDiscoveryManager newServerDiscoveryManager = null;
     // @NotNull
     private /* final */ KnownServersManager knownServersManager;
     @NotNull
@@ -137,7 +136,7 @@ public class ConnectionManager extends ConnectionManagerKt {
     private final SocialMenuNewFriendRequestNoticeManager socialMenuNewFriendRequestNoticeManager;
     @NotNull
     private final NoticeBannerManager noticeBannerManager;
-    private /* final */ SuspensionManager suspensionManager;
+    private /* final */ McSuspensionManager suspensionManager;
     private /* final */ RulesManager rulesManager;
 
     private int previouslyConnectedProtocol = 1;
@@ -159,9 +158,6 @@ public class ConnectionManager extends ConnectionManagerKt {
         this.registerPacketHandler(ClientConnectionDisconnectPacket.class, new ClientConnectionDisconnectPacketHandler(this));
         this.registerPacketHandler(ServerConnectionReconnectPacket.class, new ServerConnectionReconnectPacketHandler(this));
 
-        // Multiplayer
-        this.registerPacketHandler(ServerMultiplayerJoinServerPacket.class, new ServerMultiplayerJoinServerPacketHandler());
-
         // Mojang API
         this.registerPacketHandler(ServerUuidNameMapPacket.class, new ServerUuidNameMapPacketHandler());
 
@@ -171,12 +167,12 @@ public class ConnectionManager extends ConnectionManagerKt {
         });
 
         // Notices
-        this.managers.add((this.noticesManager = new NoticesManager(this)));
+        this.managers.add((this.noticesManager = new ModNoticesManagerImpl(this)));
 
         noticeBannerManager = new NoticeBannerManager(noticesManager);
 
         // Disabled Features
-        this.managers.add(this.disabledFeaturesManager = new DisabledFeaturesManager(this));
+        this.managers.add(this.disabledFeaturesManager = new DisabledFeaturesManagerImpl(this));
 
         // Cosmetics
         this.cosmeticsManager = new CosmeticsManager(this, baseDir);
@@ -201,7 +197,6 @@ public class ConnectionManager extends ConnectionManagerKt {
 
         // Social Manager
         this.managers.add(this.socialManager = new SocialManager(this));
-        noticesManager.register(new FriendRequestToastNoticeListener(this, noticesManager));
         noticesManager.register(socialMenuNewFriendRequestNoticeManager = new SocialMenuNewFriendRequestNoticeManager(noticesManager));
 
         // Ice
@@ -224,14 +219,14 @@ public class ConnectionManager extends ConnectionManagerKt {
         this.managers.add(this.screenshotManager.getRemoteMediaManager());
 
         // Telemetry
-        this.managers.add(this.telemetryManager = new TelemetryManager(this));
+        this.telemetryManager = new ModTelemetryManagerImpl(this);
         this.managers.add(this.telemetryGatherer = new TelemetryGatherer(this.telemetryManager));
 
         // Coins
         this.managers.add(this.coinsManager = new CoinsManager(this));
 
         // Skins
-        this.managers.add(this.skinsManager = new SkinsManager(this));
+        this.managers.add(this.skinsManager = new ModSkinsManagerImpl(this));
 
         // Outfits
         this.outfitManager = new OutfitManager(
@@ -261,9 +256,9 @@ public class ConnectionManager extends ConnectionManagerKt {
 
         this.managers.add(this.knownServersManager = new KnownServersManager(this));
         this.managers.add(this.newServerDiscoveryManager = new NewServerDiscoveryManager(
-            this,
-            this.knownServersManager,
-            this.telemetryManager::enqueue
+                this,
+                this.knownServersManager,
+                this.telemetryManager::enqueue
         ));
 
         this.managers.add(this.suspensionManager = new McSuspensionManager(this));
@@ -279,12 +274,12 @@ public class ConnectionManager extends ConnectionManagerKt {
     }
 
     @NotNull
-    public NoticesManager getNoticesManager() {
+    public ModNoticesManagerImpl getNoticesManager() {
         return noticesManager;
     }
 
     @NotNull
-    public DisabledFeaturesManager getDisabledFeaturesManager() {
+    public DisabledFeaturesManagerImpl getDisabledFeaturesManager() {
         return disabledFeaturesManager;
     }
 
@@ -353,7 +348,6 @@ public class ConnectionManager extends ConnectionManagerKt {
         return this.emoteWheelManager;
     }
 
-    @NotNull
     public NewServerDiscoveryManager getNewServerDiscoveryManager() {
         return this.newServerDiscoveryManager;
     }
@@ -379,7 +373,7 @@ public class ConnectionManager extends ConnectionManagerKt {
         return noticeBannerManager;
     }
 
-    public @NotNull SuspensionManager getSuspensionManager() {
+    public @NotNull McSuspensionManager getSuspensionManager() {
         return this.suspensionManager;
     }
 
@@ -394,6 +388,9 @@ public class ConnectionManager extends ConnectionManagerKt {
 
         new PersistentToastNoticeListener(noticesManager)
             .hookUp(refHolder, gameStates.isTitleScreen());
+
+        new FriendRequestToastNoticeListener(noticesManager, relationshipManager, socialMenuNewFriendRequestNoticeManager)
+            .hookUp(refHolder);
 
     }
 

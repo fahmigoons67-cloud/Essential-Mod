@@ -70,6 +70,6 @@ dependencies {
             exclude(module = "asm")
         }
         api("gg.essential.lib:caffeine:2.9.0")
-        api("gg.essential.lib:mixinextras:${libs.versions.mixinextras.get()}")
+        api("gg.essential.lib:mixinextras:0.4.0")
     }
 }

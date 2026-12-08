@@ -50,7 +50,6 @@ import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.toKotlinUuid
 
 object PlayerSkinLookup {
@@ -148,7 +147,6 @@ object PlayerSkinLookup {
         }
     }
 
-    @OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
     private suspend fun fetchFromMojang(uuids: List<UUID>) {
         // Intentionally not parallelizing this to not annoy Mojang's servers
         for (uuid in uuids) {

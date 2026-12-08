@@ -36,7 +36,11 @@ import me.kbrewster.eventbus.Subscribe;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+//#if MC >= 26.4
+//$$ import oshi.spi.SystemInfoFactory;
+//#else
 import oshi.SystemInfo;
+//#endif
 //#if MC<11701
 import oshi.hardware.Processor;
 //#else
@@ -137,7 +141,11 @@ public class TelemetryGatherer implements NetworkedManager {
 
         try {
             //#if MC>=11700
+            //#if MC >= 26.4
+            //$$ CentralProcessor centralProcessor = SystemInfoFactory.create().getHardware().getProcessor();
+            //#else
             //$$ CentralProcessor centralProcessor = new SystemInfo().getHardware().getProcessor();
+            //#endif
             //$$ hardwareMap.put("cpu", centralProcessor.getProcessorIdentifier().getName());
             //#else
             Processor[] processors = new SystemInfo().getHardware().getProcessors();

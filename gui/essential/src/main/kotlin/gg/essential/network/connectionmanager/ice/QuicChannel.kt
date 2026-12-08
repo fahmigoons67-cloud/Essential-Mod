@@ -37,7 +37,7 @@ class QuicChannel(
     private val internalScope = coroutineScope + Job(coroutineScope.coroutineContext.job) + Dispatchers.Default
     private val impl = QuicBackendLoader.INSTANCE.createImpl(logger, this)
 
-    private val quicOpen = CompletableDeferred<Unit>()
+    private val quicOpen = CompletableDeferred<Unit>(internalScope.coroutineContext.job)
     private val quicStreamInboundChannel = Channel<ByteArray>(Channel.UNLIMITED)
     private val quicStreamOutboundChannel = Channel<ByteArray>(Channel.UNLIMITED)
 

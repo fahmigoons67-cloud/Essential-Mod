@@ -13,11 +13,11 @@ package gg.essential.gui.friends
 
 import gg.essential.Essential
 import gg.essential.api.gui.GuiRequiresTOS
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.components.Window
 import gg.essential.elementa.constraints.*
 import gg.essential.elementa.dsl.*
 import gg.essential.elementa.utils.ObservableAddEvent
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.InternalEssentialGUI
 import gg.essential.gui.common.ContextOptionMenu
 import gg.essential.gui.common.bindConstraints
@@ -51,7 +51,7 @@ import java.util.*
 import kotlin.collections.filter
 
 class SocialMenu : InternalEssentialGUI(
-    ElementaVersion.V10,
+    ESSENTIAL_ELEMENTA_VERSION,
     "Social",
     discordActivityDescription = "Messaging friends",
 ), GuiRequiresTOS, SocialMenuActions {

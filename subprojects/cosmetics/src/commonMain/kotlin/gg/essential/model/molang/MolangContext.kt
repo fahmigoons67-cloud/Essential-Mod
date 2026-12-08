@@ -14,7 +14,6 @@ package gg.essential.model.molang
 import gg.essential.model.ParticleSystem
 import kotlin.random.Random
 import kotlin.reflect.KProperty
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 class MolangContext(
@@ -41,7 +40,6 @@ interface MolangQueryTime : MolangQuery {
     val time: Float
 }
 
-@OptIn(ExperimentalUuidApi::class) // TODO: can be removed when we migrate to Kotlin 2.4
 interface MolangQueryEntity : MolangQuery, MolangQueryTime {
     val lifeTime: Float
     val modifiedDistanceMoved: Float

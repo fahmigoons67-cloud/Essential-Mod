@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 import static gg.essential.util.HelpersKt.textTranslatable;
@@ -71,7 +72,9 @@ public abstract class Mixin_IntegratedServerManager implements IntegratedServerE
     @Override
     public void essential$undoLan(@NotNull UUID host) {
         MinecraftServer minecraftServer = (MinecraftServer) (Object) this;
-        for (EntityPlayerMP entity : ((LanConnectionsAccessor) minecraftServer.getPlayerList()).getPlayerEntityList()) {
+        // Iterating over a copy because `disconnect` may synchronously remove the player from the list, if the
+        // channel happens to already be closed by the time it calls `handleDisconnection`.
+        for (EntityPlayerMP entity : new ArrayList<>(((LanConnectionsAccessor) minecraftServer.getPlayerList()).getPlayerEntityList())) {
             if (!host.equals(entity.getUniqueID())) {
                 //#if MC >= 1.12
                 entity.connection.disconnect(textTranslatable("multiplayer.disconnect.server_shutdown"));

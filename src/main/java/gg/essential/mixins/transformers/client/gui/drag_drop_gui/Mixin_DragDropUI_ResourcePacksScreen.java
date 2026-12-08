@@ -167,6 +167,8 @@ public abstract class Mixin_DragDropUI_ResourcePacksScreen
             guiDragHandler.scrollIfDraggingNearTopOrBottom(mousePos.y(), getSelectedResourcePacksWidget());
         }
 
+        boolean isScrollBarActive = (guiDragHandler.isThisListTheDragOrigin(getAvailablePacksList()) ? getAvailableResourcePacksWidget() : getSelectedResourcePacksWidget()).getMaxScroll() > 0;
+
         guiDragHandler.drawDraggedEntryWithinBounds(event,
                 getAvailableResourcePacksWidget().getListWidth(),
                 //#if MC>=12004
@@ -176,16 +178,18 @@ public abstract class Mixin_DragDropUI_ResourcePacksScreen
                 //#else
                 getAvailableResourcePacksWidget().slotHeight - 4
                 //#endif
-                , 0
-                // in 1.20.2+ the red "incompatible pack" background starts to render with different widths to the UIBlocks
-                //#if MC>=12006
-                //$$ , (guiDragHandler.isThisListTheDragOrigin(getAvailablePacksList()) ? getAvailableResourcePacksWidget() : getSelectedResourcePacksWidget())
-                //$$            .getMaxScroll() > 0 ? 1 : -6 // difference here is due to vanilla changes that now consider the scrollbar in the width of the red background
-                //#elseif MC>=12002
-                //$$ , -6
+                // Adjust the width of the dragging frame and background based on scrollbar presence
+                , isScrollBarActive ? 0 : 6
+                //#if MC >= 1.21.9
+                //$$ , 0
+                //#elseif MC >= 1.20.06
+                //$$ , isScrollBarActive ? 1 : 0 // difference here is due to vanilla changes that now consider the scrollbar in the width of the red background
+                //#elseif MC >= 1.20.02
+                //$$ , isScrollBarActive ? -6 : 0 // In 1.20.2, 'PackListWidget.ResourcePackEntry.render' changed rendering calculation from "entryWidth - 3" to "entryWidth - 9"
                 //#else
                 , 0
                 //#endif
+                , 0
                 , 2, 1, width, height);
 
         // bounds of pack lists if needed

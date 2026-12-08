@@ -24,7 +24,14 @@ import java.util.ArrayList;
 @Mixin(CustomPayloadS2CPacket.class)
 public class Mixin_RegisterCustomPayload_S2C {
     //#if FABRIC
-    @ModifyExpressionValue(method = "<clinit>", at = @At(value = "INVOKE", target = "Lcom/google/common/collect/Lists;newArrayList([Ljava/lang/Object;)Ljava/util/ArrayList;"))
+    @ModifyExpressionValue(
+        method = "<clinit>",
+        //#if MC >= 26.4
+        //$$ at = @At(value = "NEW", target = "()Ljava/util/ArrayList;")
+        //#else
+        at = @At(value = "INVOKE", target = "Lcom/google/common/collect/Lists;newArrayList([Ljava/lang/Object;)Ljava/util/ArrayList;")
+        //#endif
+    )
     private static ArrayList<CustomPayload.Type<PacketByteBuf, ?>> register(ArrayList<CustomPayload.Type<PacketByteBuf, ?>> list) {
         list.add(new CustomPayload.Type(SpsNet.SpsCustomPayload.ID, SpsNet.SpsCustomPayload.CODEC));
         return list;

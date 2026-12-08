@@ -77,8 +77,8 @@ class SuspensionModal(
             if (!suspension.isTOSSuspension) {
                 wrappedText("Reason: ${reasons[suspension.reason]}", Modifier.color(EssentialPalette.TEXT_MID_GRAY).shadow(EssentialPalette.BLACK))
             }
-            if (suspension.expiresAt != null) {
-                timer(suspension.expiresAt)
+            suspension.expiresAt?.let { expiresAt ->
+                timer(expiresAt)
             }
         }
     }

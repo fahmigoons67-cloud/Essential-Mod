@@ -263,7 +263,7 @@ object McEssentialConfig {
         EssentialConfig.essentialEnabled = enabling
 
         Essential.getInstance().keybindingRegistry.refreshBinds()
-        (Essential.getInstance().commandRegistry() as EssentialCommandRegistry).checkMiniCommands()
+        EssentialCommandRegistry.checkMiniCommands()
         Essential.getInstance().checkListeners()
 
         if (!enabling) {

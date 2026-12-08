@@ -28,6 +28,7 @@ import gg.essential.network.CMConnection
 import gg.essential.network.connectionmanager.Connection.KnownCloseReason
 import gg.essential.util.Client
 import gg.essential.util.ExponentialBackoff
+import gg.essential.util.Game
 import gg.essential.util.HostsFileUtil
 import gg.essential.util.USession
 import gg.essential.util.await
@@ -52,8 +53,6 @@ import org.apache.logging.log4j.Logger
 import java.io.Closeable
 import java.time.Instant
 import java.util.*
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
@@ -133,13 +132,11 @@ abstract class ConnectionManagerKt : CMConnection {
             if (USession.activeNow().token == "undefined") {
                 // Session token not yet set, refresh session before connecting
                 LOGGER.info("Fetching/refreshing initial MC session token")
-                val error = suspendCoroutine { continuation ->
-                    refreshCurrentSession(false) { _: USession?, throwable ->
-                        continuation.resume(throwable)
+                try {
+                    withContext(Dispatchers.Game.immediate) {
+                        refreshCurrentSession(false)
                     }
-                }
-
-                if (error != null) {
+                } catch (error: Exception) {
                     LOGGER.info("Failed to fetch/refresh initial MC session token, waiting for new user-supplied token.")
 
                     updateStatus(when (error) {
@@ -164,11 +161,7 @@ abstract class ConnectionManagerKt : CMConnection {
             val sessionHash = LoginUtil.computeHash(sharedSecret)
 
             try {
-
-                withContext(Dispatchers.IO) {
-                    MinecraftSessionService.joinServer(token, uuid, sessionHash)
-                }
-
+                MinecraftSessionService.joinServer(token, uuid, sessionHash)
             } catch (joinServerException: AuthenticationException.Ratelimited) {
 
                 val delay = 5.seconds
@@ -179,14 +172,11 @@ abstract class ConnectionManagerKt : CMConnection {
             } catch (joinServerException: AuthenticationException.InvalidCredentials) {
 
                 LOGGER.info("Session token appears to be invalid, trying to automatically refresh it")
-                val error = withContext(Dispatchers.Client) {
-                    suspendCoroutine { continuation ->
-                        refreshCurrentSession(true) { _: USession?, throwable ->
-                            continuation.resume(throwable)
-                        }
+                try {
+                    withContext(Dispatchers.Game) {
+                        refreshCurrentSession(true)
                     }
-                }
-                if (error != null) {
+                } catch (error: Exception) {
                     LOGGER.warn("User's Minecraft access token has expired, waiting for new user-supplied token.")
                     updateStatus(ConnectionManagerStatus.Error.AuthenticationFailure(error))
                     USession.active.await { it != session }

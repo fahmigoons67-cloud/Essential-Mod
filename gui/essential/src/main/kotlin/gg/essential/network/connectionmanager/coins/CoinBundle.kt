@@ -33,6 +33,9 @@ data class CoinBundle(
 
     val iconFactory = EssentialAssetImageFactory(iconAsset)
 
+    val extraCoins = ((extraPercent.toDouble() / (extraPercent.toDouble() + 100.0)) * numberOfCoins.toDouble()).toInt()
+    val coinsWithExtraRemoved = numberOfCoins - extraCoins
+
     init {
         iconFactory.primeCache(AssetLoader.Priority.Low)
     }

@@ -38,7 +38,7 @@ object XboxLiveAuthenticationService {
      * @throws java.io.IOException If an I/O error occurs while sending the request or reading the response.
      */
     @Throws(XboxLiveAuthenticationException::class)
-    fun authenticateWithXboxLive(accessToken: String): XboxLiveTokenResponse {
+    suspend fun authenticateWithXboxLive(accessToken: String): XboxLiveTokenResponse {
         // https://minecraft.wiki/w/Microsoft_authentication#Authenticate_with_Xbox_Live
         return makeRequest(XBL_AUTHENTICATION_URI, XboxLiveAuthenticationRequest.xboxLiveUser(accessToken))
     }
@@ -55,7 +55,7 @@ object XboxLiveAuthenticationService {
      * @return The xbox live token and the user hash.
      */
     @Throws(XboxLiveAuthenticationException::class)
-    fun authenticateWithXSTS(xblToken: String): Pair<XboxLiveTokenResponse, String> {
+    suspend fun authenticateWithXSTS(xblToken: String): Pair<XboxLiveTokenResponse, String> {
         // https://minecraft.wiki/w/Microsoft_authentication#Obtain_XSTS_token_for_Minecraft
         val response = makeRequest(XSTS_AUTHENTICATION_URI, XboxLiveAuthenticationRequest.xsts(xblToken))
         val userHash = response.displayClaims["xui"]?.firstNotNullOfOrNull { it["uhs"] }
@@ -75,7 +75,7 @@ object XboxLiveAuthenticationService {
      * @throws java.io.IOException If an I/O error occurs while sending the request or reading the response.
      */
     @Throws(XboxLiveAuthenticationException::class)
-    private fun makeRequest(uri: String, request: XboxLiveAuthenticationRequest): XboxLiveTokenResponse {
+    private suspend fun makeRequest(uri: String, request: XboxLiveAuthenticationRequest): XboxLiveTokenResponse {
         val (status, content) = Request.Builder().url(uri)
             .header("Accept", "application/json")
             .requestBodyContainsSecrets()

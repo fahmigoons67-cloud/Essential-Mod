@@ -14,7 +14,6 @@ package gg.essential.gui.vigilancev2
 import gg.essential.Essential
 import gg.essential.api.gui.Slot
 import gg.essential.data.VersionData
-import gg.essential.elementa.ElementaVersion
 import gg.essential.elementa.UIComponent
 import gg.essential.elementa.constraints.CopyConstraintFloat
 import gg.essential.elementa.constraints.MaxConstraint
@@ -22,6 +21,7 @@ import gg.essential.elementa.constraints.MinConstraint
 import gg.essential.elementa.dsl.boundTo
 import gg.essential.elementa.dsl.constrain
 import gg.essential.elementa.dsl.pixels
+import gg.essential.gui.ESSENTIAL_ELEMENTA_VERSION
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.InternalEssentialGUI
 import gg.essential.gui.elementa.state.v2.*
@@ -51,7 +51,7 @@ const val bottomBarHeight = 30f
 class VigilanceV2SettingsGui @JvmOverloads constructor(
     properties: ListState<PropertyData>,
     initialCategory: String? = null,
-): InternalEssentialGUI(ElementaVersion.V10, "Essential Settings") {
+): InternalEssentialGUI(ESSENTIAL_ELEMENTA_VERSION, "Essential Settings") {
     constructor(properties: List<PropertyData>, initialCategory: String? = null) : this(
         stateOf(properties).toListState(),
         initialCategory
@@ -70,13 +70,15 @@ class VigilanceV2SettingsGui @JvmOverloads constructor(
                 )
             }
     }.toListState()
+    val categoryPageGroup = categories.mapEach { CategoryPage(it.name, categories) }
+    val customPageGroups = mutableListStateOf<List<Page>>()
 
-    val defaultCategoryName = initialCategory?.let { name ->
-        categories.getUntracked().firstOrNull { it.name.equals(name, ignoreCase = true) }?.name
-    } ?: categories.getUntracked().first().name
+    val defaultPage: Page = initialCategory?.let { name ->
+        categoryPageGroup.getUntracked().firstOrNull { it.name.equals(name, ignoreCase = true) }
+    } ?: categoryPageGroup.getUntracked().first()
 
     val searchState: MutableState<String>
-    val currentCategoryName: MutableState<String> = mutableStateOf(defaultCategoryName)
+    val currentPage: MutableState<Page> = mutableStateOf(defaultPage)
 
     init {
         container.constrain {
@@ -87,7 +89,7 @@ class VigilanceV2SettingsGui @JvmOverloads constructor(
         }
 
         titleBar.layout {
-            searchState = vigilanceTitleBar(outlineThickness, { leftTitleBarContent() })
+            searchState = vigilanceTitleBar(outlineThickness, currentPage, { leftTitleBarContent() })
         }
 
         val scrollbar: UIComponent
@@ -102,8 +104,9 @@ class VigilanceV2SettingsGui @JvmOverloads constructor(
         content.layout {
             sidebarScroller = vigilanceContent(
                 outlineThickness,
-                categories,
-                currentCategoryName,
+                categoryPageGroup,
+                customPageGroups,
+                currentPage,
                 searchState,
                 scrollbar,
                 sidebarSections = listOf(
@@ -145,12 +148,12 @@ class VigilanceV2SettingsGui @JvmOverloads constructor(
             }
         }
 
-        var oldCategory: String? = null
+        var oldPage: Page? = null
         effect(reference) {
-            val newCategory = currentCategoryName().takeIf { screenOpen() }
-            oldCategory?.let { FeatureSessionTelemetry.endEvent("${this@VigilanceV2SettingsGui::class.qualifiedName}-$it") }
-            newCategory?.let { FeatureSessionTelemetry.startEvent("${this@VigilanceV2SettingsGui::class.qualifiedName}-$it") }
-            oldCategory = newCategory
+            val newPage = currentPage().takeIf { screenOpen() }
+            oldPage?.let { FeatureSessionTelemetry.endEvent("${this@VigilanceV2SettingsGui::class.qualifiedName}-${it.name}") }
+            newPage?.let { FeatureSessionTelemetry.startEvent("${this@VigilanceV2SettingsGui::class.qualifiedName}-${it.name}") }
+            oldPage = newPage
         }
     }
 

@@ -11,6 +11,7 @@
  */
 package gg.essential.mixins.transformers.client;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.authlib.exceptions.AuthenticationException;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.authlib.properties.PropertyMap;
@@ -19,6 +20,7 @@ import com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService;
 import gg.essential.Essential;
 import gg.essential.event.client.ReAuthEvent;
 import gg.essential.mixins.ext.server.integrated.IntegratedServerExt;
+import gg.essential.mixins.ext.server.integrated.WorldInfoExt;
 import gg.essential.sps.McIntegratedServerManager;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.Session;
@@ -37,12 +39,17 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.File;
+import java.time.Instant;
 import java.util.Objects;
 
 import static gg.essential.util.HelpersKt.toUSession;
 
-//#if MC >= 26.4
+//#if MC >= 26.5
 //$$ import net.minecraft.client.multiplayer.p2p.P2PManager;
+//#endif
+
+//#if MC >= 26.4
+//$$ import com.mojang.authlib.services.signaling.MinecraftServicesSignalingService;
 //#endif
 
 //#if MC >= 26.2
@@ -50,7 +57,6 @@ import static gg.essential.util.HelpersKt.toUSession;
 //#endif
 
 //#if MC>=12109
-//$$ import com.llamalad7.mixinextras.sugar.Local;
 //$$ import net.minecraft.util.ApiServices;
 //$$ import org.spongepowered.asm.mixin.Unique;
 //$$ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -66,6 +72,24 @@ import static gg.essential.util.HelpersKt.toUSession;
 //$$ import com.mojang.authlib.yggdrasil.ProfileResult;
 //$$ import net.minecraft.util.Util;
 //$$ import java.util.concurrent.CompletableFuture;
+//#endif
+
+//#if MC >= 1.20.4
+//$$ import java.nio.file.NoSuchFileException;
+//#endif
+
+//#if MC >= 1.19.2
+//$$ import java.io.IOException;
+//#endif
+
+//#if MC >= 1.17.1
+//$$ import net.minecraft.world.level.storage.LevelStorage;
+//$$ import net.minecraft.world.level.storage.LevelSummary;
+//$$ import org.spongepowered.asm.mixin.Unique;
+//#elseif MC >= 1.16.5
+//$$ import net.minecraft.world.storage.IServerConfiguration;
+//#else
+import net.minecraft.world.storage.WorldInfo;
 //#endif
 
 //#if MC>=11400
@@ -110,8 +134,11 @@ public abstract class MixinMinecraft implements MinecraftExt {
     @Shadow public abstract PropertyMap getProfileProperties();
     //#endif
 
-    //#if MC >= 26.4
+    //#if MC >= 26.5
     //$$ @Shadow @Mutable @Final public P2PManager p2pManager;
+    //#endif
+    //#if MC >= 26.4
+    //$$ @Shadow @Mutable @Final private MinecraftServicesSignalingService signalingClient;
     //#endif
     //#if MC >= 26.2
     //$$ @Shadow @Mutable @Final private RemoteFriendListUpdateHandler remoteFriendListUpdateHandler;
@@ -235,10 +262,13 @@ public abstract class MixinMinecraft implements MinecraftExt {
     public void setSession(Session session) {
         Session oldSession = this.session;
 
+        //#if MC >= 26.4
+        //$$ if (this.signalingClient != null) this.signalingClient.close();
+        //#endif
         //#if MC >= 26.2
         //$$ this.remoteFriendListUpdateHandler.close();
         //#endif
-        //#if MC >= 26.4
+        //#if MC >= 26.5
         //$$ this.p2pManager.shutdown();
         //#endif
 
@@ -292,7 +322,7 @@ public abstract class MixinMinecraft implements MinecraftExt {
         //#endif
         //#endif
 
-        //#if MC >= 26.4
+        //#if MC >= 26.5
         //$$ this.p2pManager = new P2PManager((Minecraft) (Object) this, session);
         //#endif
 
@@ -323,6 +353,15 @@ public abstract class MixinMinecraft implements MinecraftExt {
         //$$ this.profileKeys = new ProfileKeys(this.userApiService, session.getProfile().getId(), this.runDirectory.toPath());
         //#endif
 
+        //#if MC >= 26.4
+        //$$ if (this.signalingClient != null) {
+        //$$     this.signalingClient = authenticationService.createSignalingService(session.getAccessToken());
+        //$$     this.signalingClient.addPresenceListener(this.playerSocialManager.getPresenceHandler()::updatePresenceWith);
+        //$$     this.signalingClient.addFriendsListener(it -> this.remoteFriendListUpdateHandler.applyFriendUpdate(it.updateType(), it.friendDto()));
+        //$$     this.signalingClient.start();
+        //$$ }
+        //#endif
+
         Essential.EVENT_BUS.post(new ReAuthEvent(toUSession(session)));
     }
 
@@ -345,7 +384,8 @@ public abstract class MixinMinecraft implements MinecraftExt {
     )
     private long mouseScroll(long ret) {
         if (this.currentScreen == null && Mouse.getEventDWheel() != 0) {
-            MouseScrollEvent event = new MouseScrollEvent(Mouse.getEventDWheel(), null);
+            // See UniversalCraft#128 UScreen for divide reasoning
+            MouseScrollEvent event = new MouseScrollEvent(Mouse.getEventDWheel() / 120.0, 0.0, null);
             Essential.EVENT_BUS.post(event);
             if (event.isCancelled()) {
                 ret = -1; // this effectively skips the if which would otherwise process the event
@@ -376,22 +416,118 @@ public abstract class MixinMinecraft implements MinecraftExt {
     private static final String STOP_INTEGRATED_SERVER = "loadWorld(Lnet/minecraft/client/multiplayer/WorldClient;Ljava/lang/String;)V";
     //#endif
 
+    // Forge patches on these versions add `boolean creating` to end of arguments
+    //#if FORGE && MC >= 1.16 && MC < 1.19
+    //#if MC >= 1.18.2
+    //$$ private static final String LAUNCH_INTEGRATED_SERVER_FORGE = "doLoadLevel(Ljava/lang/String;Ljava/util/function/Function;Ljava/util/function/Function;ZLnet/minecraft/client/Minecraft$ExperimentalDialogType;Z)V";
+    //#elseif MC >= 1.17
+    //$$ private static final String LAUNCH_INTEGRATED_SERVER_FORGE = "doLoadLevel(Ljava/lang/String;Lnet/minecraft/core/RegistryAccess$RegistryHolder;Ljava/util/function/Function;Lcom/mojang/datafixers/util/Function4;ZLnet/minecraft/client/Minecraft$ExperimentalDialogType;Z)V";
+    //#else
+    //$$ private static final String LAUNCH_INTEGRATED_SERVER_FORGE = "loadWorld(Ljava/lang/String;Lnet/minecraft/util/registry/DynamicRegistries$Impl;Ljava/util/function/Function;Lcom/mojang/datafixers/util/Function4;ZLnet/minecraft/client/Minecraft$WorldSelectionType;Z)V";
+    //#endif
+    //#endif
+
+    //#if MC >= 1.17.1
+    //$$ @Unique
+    //$$ private Instant essential$lastPlayed;
+    //#endif
+
+    //#if MC >= 1.19.2
+    //$$ @Inject(method = LAUNCH_INTEGRATED_SERVER, at = @At(value = "HEAD"))
+    //$$ private void capturePreviousLastPlayedTime(
+    //$$     CallbackInfo ci,
+    //$$     @Local(argsOnly = true) LevelStorage.Session session
+    //$$ ) throws IOException {
+    //$$     LevelSummary levelSummary;
+        //#if MC >= 26.1
+        //$$ try {
+        //$$     levelSummary = session.fixAndGetSummary();
+        //$$ } catch (NoSuchFileException e) {
+        //$$     levelSummary = null;
+        //$$ }
+        //#elseif MC >= 1.20.4
+        //$$ try {
+        //$$     levelSummary = session.getLevelSummary(session.readLevelProperties());
+        //$$ } catch (NoSuchFileException e) {
+        //$$     levelSummary = null;
+        //$$ }
+        //#else
+        //$$ levelSummary = session.getLevelSummary();
+        //#endif
+    //$$     if (levelSummary == null) {
+    //$$         essential$lastPlayed = null;
+    //$$     } else {
+    //$$         essential$lastPlayed = Instant.ofEpochMilli(levelSummary.getLastPlayed());
+    //$$     }
+    //$$ }
+    //#endif
+
+    //#if MC >= 1.17.1 && MC < 1.19.2
+    //#if MC == 1.19
+    //$$ @Inject(method = "startIntegratedServer", at = @At("HEAD"))
+    //$$ private void capturePreviousLastPlayedTime(
+    //$$     CallbackInfo ci, @Local(argsOnly = true) LevelStorage.Session session
+    //$$ ) {
+    //#else
+    //$$ @ModifyVariable(
+        //#if FORGE
+        //$$ // Forge patches in a `doLoadLevel` overload with an extra `creating` parameter. That overload has no
+        //$$ // obfuscation mapping and keeps its original name at runtime, so it must not be remapped.
+        //$$ method = LAUNCH_INTEGRATED_SERVER_FORGE, remap = false,
+        //#else
+        //$$ method = LAUNCH_INTEGRATED_SERVER,
+        //#endif
+    //$$     at = @At(value = "STORE")
+    //$$ )
+    //$$ private LevelStorage.Session capturePreviousLastPlayedTime(
+    //$$     LevelStorage.Session session
+    //$$ ) {
+    //#endif
+    //$$     LevelSummary levelSummary = session.getLevelSummary();
+    //$$     if (levelSummary == null) {
+    //$$         essential$lastPlayed = null;
+    //$$     } else {
+    //$$         essential$lastPlayed = Instant.ofEpochMilli(levelSummary.getLastPlayed());
+    //$$     }
+        //#if MC != 1.19
+        //$$ return session;
+        //#endif
+    //$$ }
+    //#endif
+
     @Inject(method = {
         LAUNCH_INTEGRATED_SERVER,
-        //$$ // Forge patches on these versions add `boolean creating` to end of arguments
-        //#if FORGE && MC>=11600 && MC<11900
-        //#if MC>=11802
-        //$$ "doLoadLevel(Ljava/lang/String;Ljava/util/function/Function;Ljava/util/function/Function;ZLnet/minecraft/client/Minecraft$ExperimentalDialogType;Z)V",
-        //#elseif MC>=11700
-        //$$ "doLoadLevel(Ljava/lang/String;Lnet/minecraft/core/RegistryAccess$RegistryHolder;Ljava/util/function/Function;Lcom/mojang/datafixers/util/Function4;ZLnet/minecraft/client/Minecraft$ExperimentalDialogType;Z)V",
-        //#else
-        //$$ "loadWorld(Ljava/lang/String;Lnet/minecraft/util/registry/DynamicRegistries$Impl;Ljava/util/function/Function;Lcom/mojang/datafixers/util/Function4;ZLnet/minecraft/client/Minecraft$WorldSelectionType;Z)V",
-        //#endif
-        //#endif
+            //#if FORGE && MC >= 1.16 && MC < 1.19
+            //$$ LAUNCH_INTEGRATED_SERVER_FORGE,
+            //#endif
     }, at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;integratedServer:Lnet/minecraft/server/integrated/IntegratedServer;", shift = At.Shift.AFTER))
-    private void setIntegratedServerManager(CallbackInfo ci) {
+    private void setIntegratedServerManager(
+            CallbackInfo ci
+            //#if MC >= 1.16.5 && MC < 1.17.1
+            //$$ , @Local IServerConfiguration serverConfiguration
+            //#elseif MC < 1.16.5
+            , @Local WorldInfo worldInfo
+            //#endif
+    ) {
         IntegratedServerExt ext = (IntegratedServerExt) this.integratedServer;
         assert ext != null;
+        Instant lastPlayed;
+        //#if MC >= 1.17.1
+        //$$ lastPlayed = this.essential$lastPlayed;
+        //#else
+        //#if MC >= 1.16.5
+        //$$ WorldInfoExt worldInfoExt = (WorldInfoExt) serverConfiguration.getServerWorldInfo();
+        //#else
+        WorldInfoExt worldInfoExt = (WorldInfoExt) worldInfo;
+        //#endif
+        assert worldInfoExt != null;
+        lastPlayed = worldInfoExt.getEssential$lastPlayed();
+        //#endif
+        // noinspection ConstantConditions - Its possible for lastPlayed to be null e.g. when a world is new
+        if (lastPlayed == null) {
+            lastPlayed = Instant.MIN;
+        }
+        ext.getEssential$manager().setLastPlayed(lastPlayed);
         Essential.getInstance().getIntegratedServerManager().set(ext.getEssential$manager());
     }
 

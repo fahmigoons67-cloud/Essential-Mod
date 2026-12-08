@@ -2,6 +2,7 @@ net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen joinButton se
 net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer net.minecraft.client.renderer.ItemInHandRenderer
 net.minecraft.client.renderer.feature.TextFeatureRenderer net.minecraft.client.renderer.feature.NameTagFeatureRenderer
 net.minecraft.client.resources.sounds.SoundInstance getOrResolve() resolve()
+net.minecraft.server.packs.OverlayedPackResources net.minecraft.server.packs.CompositePackResources
 
 com.mojang.authlib.minecraft.SessionService com.mojang.authlib.minecraft.MinecraftSessionService
 com.mojang.authlib.services.MinecraftServicesDiscoveryService com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService
@@ -49,3 +50,4 @@ com.mojang.renderpearl.backend.opengl.GlProgram com.mojang.blaze3d.opengl.GlProg
 com.mojang.renderpearl.backend.opengl.GlStateManager com.mojang.blaze3d.opengl.GlStateManager
 com.mojang.renderpearl.backend.opengl.GlTexture com.mojang.blaze3d.opengl.GlTexture
 com.mojang.renderpearl.backend.opengl.GlTextureView com.mojang.blaze3d.opengl.GlTextureView
+net.minecraft.client.gui.screens.PauseScreen lambda$createPauseMenu$11() lambda$createPauseMenu$12()

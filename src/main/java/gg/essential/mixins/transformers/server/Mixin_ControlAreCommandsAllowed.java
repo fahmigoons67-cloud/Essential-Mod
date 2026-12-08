@@ -14,7 +14,7 @@ package gg.essential.mixins.transformers.server;
 import gg.essential.mixins.DummyTarget;
 import org.spongepowered.asm.mixin.Mixin;
 
-// 1.16.2+ Only
+// 1.16.2-26.1.2 Only
 @Mixin(DummyTarget.class)
 public abstract class Mixin_ControlAreCommandsAllowed {
 }

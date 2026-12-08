@@ -14,6 +14,7 @@ package gg.essential.mixins.transformers.client.gui;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import gg.essential.gui.multiplayer.DividerServerListEntry;
 import gg.essential.mixins.ext.client.gui.SelectionListWithDividers;
+import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.ServerListEntryNormal;
 import net.minecraft.client.gui.ServerSelectionList;
 import org.jetbrains.annotations.NotNull;
@@ -23,8 +24,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -84,40 +87,44 @@ public class Mixin_SelectionListDividers_ServerSelectionList
     //$$ }
     //#endif
 
-    //#if MC>=12109
+    @Shadow
+    @Final
+    private GuiMultiplayer owner;
+
+    //#if MC >= 1.21.9
     //$$ @Inject(method = "updateEntries", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/multiplayer/MultiplayerServerListWidget;replaceEntries(Ljava/util/Collection;)V"))
     //$$ public void modifyListEntries(CallbackInfo ci, @Local List<MultiplayerServerListWidget.Entry> entries) {
-    //$$     if (!essential$dividers.isEmpty()) {
-    //$$         for (Map.Entry<Integer, DividerServerListEntry> entry : essential$dividers.entrySet()) {
-    //$$             entries.add(entry.getKey(), entry.getValue());
-    //$$         }
-    //$$     }
-    //$$ }
-    //#elseif MC>=11600
+    //#elseif MC >= 1.16
     //$$ @Inject(method = "setList", at = @At(value = "INVOKE", target = "Ljava/util/List;forEach(Ljava/util/function/Consumer;)V", ordinal = 0), cancellable = true)
     //$$ public void modifyListEntries(CallbackInfo ci) {
-    //$$     if (!essential$dividers.isEmpty()) {
-    //$$         List<ServerSelectionList.Entry> entries = new ArrayList<>(this.serverListInternet);
-    //$$         for (Map.Entry<Integer, DividerServerListEntry> entry : essential$dividers.entrySet()) {
-    //$$             entries.add(entry.getKey(), entry.getValue());
-    //$$         }
-    //$$         entries.forEach(this::addEntry);
-    //$$         ci.cancel();
-    //$$     }
-    //$$ }
     //#else
     @Inject(method = "getListEntry", at = @At("HEAD"), cancellable = true)
     private void modifyListEntries(int index, CallbackInfoReturnable<GuiListExtended.IGuiListEntry> cir) {
+    //#endif
         if (!essential$dividers.isEmpty()) {
+            //#if MC >= 1.21.9
+            //$$ for (Map.Entry<Integer, DividerServerListEntry> entry : essential$dividers.entrySet()) {
+            //$$     entries.add(entry.getKey(), entry.getValue());
+            //$$ }
+            //#elseif MC >= 1.16
+            //$$ List<ServerSelectionList.Entry> entries = new ArrayList<>(this.serverListInternet);
+            //$$ for (Map.Entry<Integer, DividerServerListEntry> entry : essential$dividers.entrySet()) {
+            //$$     entries.add(entry.getKey(), entry.getValue());
+            //$$ }
+            //$$ entries.forEach(this::addEntry);
+            //$$ ci.cancel();
+            //#else
             if (essential$dividers.containsKey(index)) {
                 cir.setReturnValue(essential$dividers.get(index));
             } else {
                 int adjustedIndex = index - essential$dividers.headMap(index).size();
                 cir.setReturnValue(this.serverListInternet.get(adjustedIndex));
             }
+            //#endif
         }
     }
 
+    //#if MC < 1.16
     @ModifyReturnValue(method = "getSize", at = @At("TAIL"))
     private int modifyListSize(int original) {
         if (!essential$dividers.isEmpty()) {
@@ -126,4 +133,7 @@ public class Mixin_SelectionListDividers_ServerSelectionList
         return original;
     }
     //#endif
+
+
+
 }

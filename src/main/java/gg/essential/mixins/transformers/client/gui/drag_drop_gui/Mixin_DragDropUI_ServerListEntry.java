@@ -32,6 +32,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+//#if MC >= 26.4
+//$$ import com.llamalad7.mixinextras.expression.Expression;
+//#endif
+
 //#if MC>=12109
 //$$ import net.minecraft.client.gui.Click;
 //#endif
@@ -110,8 +114,13 @@ public abstract class Mixin_DragDropUI_ServerListEntry {
     //$$ private double captureRelativeMouseCoordinatesX(final double value, @Share("relativeX") LocalDoubleRef relativeXSet) {
     //#endif
     //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         // do nothing, just to capture the relative mouse coordinates
-    //$$         relativeXSet.set(value);
+                //#if MC >= 1.21.9 && MC < 1.21.11
+                //$$ // On 1.21.9/10 Minecraft this is relative to getX() instead of getContentX() (1.21.11+), so we adjust the difference at capture.
+                //$$ relativeXSet.set(value - 2);
+                //#else
+                //$$ // do nothing, just to capture the relative mouse coordinates
+                //$$ relativeXSet.set(value);
+                //#endif
     //$$     }
     //$$     return value;
     //$$ }
@@ -127,23 +136,34 @@ public abstract class Mixin_DragDropUI_ServerListEntry {
     //$$ private double captureRelativeMouseCoordinatesY(final double value, @Share("relativeY") LocalDoubleRef relativeYSet) {
     //#endif
     //$$     if (EssentialConfig.INSTANCE.getEssentialEnabled()) {
-    //$$         // do nothing, just to capture the relative mouse coordinates
-    //$$         relativeYSet.set(value);
+                //#if MC >= 1.21.9 && MC < 1.21.11
+                //$$ // On 1.21.9/10 Minecraft this is relative to getY() instead of getContentY() (1.21.11+), so we adjust the difference at capture.
+                //$$ relativeYSet.set(value - 2);
+                //#else
+                //$$ // do nothing, just to capture the relative mouse coordinates
+                //$$ relativeYSet.set(value);
+                //#endif
     //$$     }
     //$$     return value;
     //$$ }
     //#endif
 
     // mixin targets the mousePressed method after vanilla buttons have been checked and would have returned from the method
-    @Inject(method = {MOUSE_CLICKED},
-            //#if MC>=12109
-            //$$ at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/multiplayer/MultiplayerServerListWidget$Entry;mouseClicked(Lnet/minecraft/client/gui/Click;Z)Z"
-            //#elseif MC>=11600
-            //$$ at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;milliTime()J", ordinal = 1
-            //#else
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getSystemTime()J", ordinal = 1
-            //#endif
-            ))
+    //#if MC >= 26.4
+    //$$ @Expression("return true")
+    //#endif
+    @Inject(
+        method = MOUSE_CLICKED,
+        //#if MC >= 26.4
+        //$$ at = @At("MIXINEXTRAS:EXPRESSION:LAST")
+        //#elseif MC >= 1.21.9
+        //$$ at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/multiplayer/MultiplayerServerListWidget$Entry;mouseClicked(Lnet/minecraft/client/gui/Click;Z)Z")
+        //#elseif MC>=11600
+        //$$ at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;milliTime()J", ordinal = 1)
+        //#else
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getSystemTime()J", ordinal = 1)
+        //#endif
+    )
     private void grabHoverEntry(
             //#if MC>=11600
             //#if MC>=12109
@@ -191,6 +211,12 @@ public abstract class Mixin_DragDropUI_ServerListEntry {
             //$$ int slotIndex = container.indexOf(selectedEntry);
             //$$ double relativeX = relativeXGet.get();
             //$$ double relativeY = relativeYGet.get();
+            //$$
+            //$$ if (dragHandler.draggableRange != null && dragHandler.draggableRange.getFirst() >= 0) {
+            //$$     // For consistency we replicate the old slot index parameter as supplied in < 1.16 which was actually
+            //$$     // the index of the outer drawing list, adding the range offset here will accomplish this.
+            //$$     slotIndex += dragHandler.draggableRange.getFirst();
+            //$$ }
             //#endif
 
             dragHandler.setPendingDraggedEntryState(selectedEntry, container, relativeX, relativeY,

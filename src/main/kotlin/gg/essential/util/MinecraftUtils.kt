@@ -14,14 +14,8 @@ package gg.essential.util
 import gg.essential.Essential
 import gg.essential.universal.ChatColor
 import gg.essential.universal.UMinecraft
-import gg.essential.universal.wrappers.UPlayer
-import me.kbrewster.eventbus.Subscribe
-import net.minecraft.client.resources.I18n
-import net.minecraft.util.ResourceLocation
-import gg.essential.api.utils.MinecraftUtils
 import gg.essential.elementa.state.BasicState
 import gg.essential.elementa.state.State
-import gg.essential.event.client.ClientTickEvent
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.common.modal.ConfirmDenyModal
 import gg.essential.gui.common.modal.configure
@@ -37,12 +31,6 @@ import net.minecraft.client.gui.GuiMultiplayer
 import net.minecraft.client.gui.GuiScreen
 import net.minecraft.client.multiplayer.GuiConnecting
 import net.minecraft.client.multiplayer.ServerData
-import java.awt.image.BufferedImage
-import java.io.IOException
-import java.util.*
-import java.util.concurrent.ConcurrentLinkedQueue
-import org.apache.commons.io.IOUtils
-import javax.imageio.ImageIO
 
 //#if MC>=12106
 //$$ import net.minecraft.client.world.ClientWorld
@@ -52,22 +40,12 @@ import javax.imageio.ImageIO
 //$$ import net.minecraft.SharedConstants
 //#endif
 
-//#if MC >=11400
-//#else
-import net.minecraft.launchwrapper.Launch
-//#endif
-
 //#if MC>=11700
 //$$ import net.minecraft.client.network.ServerAddress;
 //#endif
 
-//#if FABRIC
-//$$ import net.fabricmc.loader.api.FabricLoader;
-//#endif
-
-object MinecraftUtils : MinecraftUtils {
+object MinecraftUtils {
     private const val MESSAGE_PREFIX: String = "[Essential] "
-    private val messages: Queue<Any> = ConcurrentLinkedQueue()
     private val mc = UMinecraft.getMinecraft()
 
     @JvmStatic
@@ -77,85 +55,8 @@ object MinecraftUtils : MinecraftUtils {
     val currentProtocolVersion: Int = ServerData("", "", false).version
     //#endif
 
-    //#if MC<12105
-    @Deprecated("Use `UChat.chat` instead.")
-    override fun sendMessage(message: gg.essential.universal.wrappers.message.UTextComponent) {
-        messages.add(message)
-    }
-    //#endif
-
-    override fun sendChatMessageAndFormat(message: String) {
-        sendMessage(I18n.format(message))
-    }
-
-    override fun sendChatMessageAndFormat(message: String, vararg parameters: Any) {
-        sendMessage(I18n.format(message, *parameters))
-    }
-
-    override fun sendMessage(message: String) {
-        sendMessage("${ChatColor.GREEN}$MESSAGE_PREFIX", message)
-    }
-
-    override fun sendMessage(prefix: String, message: String) {
-        messages.add(prefix + ChatColor.RESET + I18n.format(message))
-    }
-
-    override fun isHypixel(): Boolean {
-        if (!UPlayer.hasPlayer() || UMinecraft.getWorld() == null || mc.isSingleplayer) {
-            return false
-        }
-
-        //#if MC>=12002
-        //$$ val serverBrand = UMinecraft.getNetHandler()?.brand ?: return false
-        //#else
-        val serverBrand = UPlayer.getPlayer()?.serverBrand ?: return false
-        //#endif
-        return serverBrand.lowercase(Locale.ENGLISH).contains("hypixel")
-    }
-
-    override fun getResourceImage(location: ResourceLocation): BufferedImage? {
-        //#if MC>=11900
-        //$$ val stream = mc.resourceManager.open(location)
-        //#else
-        val stream = mc.resourceManager.getResource(location).inputStream
-        //#endif
-        // Used instead of TextureUtil since 1.14+ doesn't have the method anymore
-        return try {
-            val bufferedimage: BufferedImage
-
-            try {
-                bufferedimage = ImageIO.read(stream)
-            } finally {
-                IOUtils.closeQuietly(stream)
-            }
-
-            return bufferedimage
-        } catch (e: IOException) {
-            e.printStackTrace()
-            null
-        }
-    }
-
-    override fun isDevelopment(): Boolean {
-        //#if FABRIC
-        //$$ return FabricLoader.getInstance().isDevelopmentEnvironment
-        //#else
-        //#if MC>=11400
-        //$$ val target = System.getenv("target") ?: ""
-        //$$ return target.equals("fmluserdevclient", ignoreCase = true)
-        //#else
-        return Launch.blackboard["fml.deobfuscatedEnvironment"] == true
-        //#endif
-        //#endif
-    }
-
-    @Subscribe
-    fun tick(event: ClientTickEvent?) {
-        if (!UPlayer.hasPlayer()) return
-        var message: Any?
-        while (messages.poll().also { message = it } != null) {
-            UChat.chat(message ?: continue)
-        }
+    fun sendMessage(message: String) {
+        UChat.chat("${ChatColor.GREEN}$MESSAGE_PREFIX${ChatColor.RESET}$message")
     }
 
     fun getWorldName(): String? {
@@ -262,6 +163,18 @@ object MinecraftUtils : MinecraftUtils {
             //#endif
         //$$ )
         //#else
+        //#if MC < 1.16
+        // GuiConnecting renders a few empty frames while being constructed which can result in
+        // a different gui scale provided by our screens being shown for those frames since our screen is
+        // technically still open, and we haven't reset it yet. Opening a dummy screen allows our screen
+        // to close and reset the gui scale.
+        mc.displayGuiScreen(object : GuiScreen() {
+            override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
+                drawDefaultBackground()
+                super.drawScreen(mouseX, mouseY, partialTicks)
+            }
+        })
+        //#endif
         mc.displayGuiScreen(GuiConnecting(previousScreen ?: GuiMainMenu(), mc, serverData))
         //#endif
     }

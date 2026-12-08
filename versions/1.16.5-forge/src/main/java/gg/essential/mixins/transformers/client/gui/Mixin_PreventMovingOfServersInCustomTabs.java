@@ -23,7 +23,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-//#if MC>=12106
+//#if MC >= 1.21.11
+//$$ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+//$$ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+//#endif
+
+//#if MC >= 26.4
+//$$ import net.minecraft.client.gui.GuiPipeline;
+//#elseif MC >= 1.21.6
 //$$ import com.mojang.blaze3d.pipeline.RenderPipeline;
 //#endif
 
@@ -41,46 +48,47 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // - @Redirects in draggable-lists: https://github.com/MrMelon54/draggable_lists/blob/05cce2592a46a9be830e71a33e3230d1bd93f517/common/src/main/java/com/mrmelon54/DraggableLists/mixin/server/MixinOnlineServerEntry.java#L75-L97
 @Mixin(value = ServerSelectionList.NormalEntry.class, priority = 500)
 public abstract class Mixin_PreventMovingOfServersInCustomTabs {
-    @Shadow
-    @Final
+
     //#if MC>=12109
-    //$$ private MultiplayerServerListWidget field_19117;
-    //#else
-    private MultiplayerScreen owner;
+    //$$ @Shadow @Final private MultiplayerServerListWidget field_19117;
     //#endif
 
-    //#if MC>=12002
-    //#if MC>=12106
+    @Shadow @Final private MultiplayerScreen owner;
+
+    //#if MC >= 26.4
+    //$$ @ModifyArg(method = "extractContent", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"), index = 2)
+    //$$ private int hideMovingButtonsInCustomTabs(GuiPipeline renderPipeline, Identifier location, int x, int y, int width, int height) {
+    //#elseif MC >= 1.21.6
     //$$ @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;IIII)V"), index = 2)
     //$$ private int hideMovingButtonsInCustomTabs(RenderPipeline renderPipeline, Identifier location, int x, int y, int width, int height) {
-    //#elseif MC>=12102
+    //#elseif MC >= 1.21.2
     //$$ @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Ljava/util/function/Function;Lnet/minecraft/util/Identifier;IIII)V"), index = 2)
     //$$ private int hideMovingButtonsInCustomTabs(Function<Identifier, RenderLayer> renderLayers, Identifier location, int x, int y, int width, int height) {
-    //#else
+    //#elseif MC >= 1.20.2
     //$$ @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Lnet/minecraft/util/Identifier;IIII)V"), index = 1)
     //$$ private int hideMovingButtonsInCustomTabs(Identifier location, int x, int y, int width, int height) {
-    //#endif
-    //$$     if (EssentialConfig.INSTANCE.getCurrentMultiplayerTab() != 0 && location.getPath().startsWith("server_list/move_")) {
-    //$$         x = Integer.MIN_VALUE;
-    //$$     }
-    //$$     return x;
-    //$$ }
-    //#else
-    //#if MC>=12000
+    //#elseif MC >= 1.20
     //$$ @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;drawTexture(Lnet/minecraft/util/Identifier;IIFFIIII)V"), index = 1)
     //$$ private int hideMovingButtonsInCustomTabs(Identifier location, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
     //#else
     @ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/AbstractGui;blit(Lcom/mojang/blaze3d/matrix/MatrixStack;IIFFIIII)V"), index = 1)
     private int hideMovingButtonsInCustomTabs(MatrixStack matrices, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
     //#endif
-        if (EssentialConfig.INSTANCE.getCurrentMultiplayerTab() != 0 && (u == 96f || u == 64f))
+
+        if (EssentialConfig.INSTANCE.getCurrentMultiplayerTab() != 0
+            //#if MC >= 1.20.2
+            //$$ && location.getPath().startsWith("server_list/move_")
+            //#else
+            && (u == 96f || u == 64f)
+            //#endif
+        ) {
             return Integer.MIN_VALUE;
+        }
         return x;
     }
-    //#endif
 
     @Inject(method = "func_228196_a_", at = @At("HEAD"), cancellable = true)
-    private void preventSwappingInCustomTabs(CallbackInfo ci) {
+    private void modifySwapBehavior(int i, int j, CallbackInfo ci) {
         if (EssentialConfig.INSTANCE.getCurrentMultiplayerTab() != 0) {
             ci.cancel();
             //#if MC>=12109
@@ -90,4 +98,25 @@ public abstract class Mixin_PreventMovingOfServersInCustomTabs {
             //#endif
         }
     }
+
+    //#if MC >= 26.4
+    //$$ private static final String BLIT = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V";
+    //#elseif MC >= 1.21.6
+    //$$ private static final String BLIT = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;IIII)V";
+    //#elseif MC >= 1.21.2
+    //$$ private static final String BLIT = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Ljava/util/function/Function;Lnet/minecraft/util/Identifier;IIII)V";
+    //#elseif MC >= 1.20.2
+    //$$ private static final String BLIT = "Lnet/minecraft/client/gui/DrawContext;drawGuiTexture(Lnet/minecraft/util/Identifier;IIII)V";
+    //#elseif MC >= 1.20
+    //$$ private static final String BLIT = "Lnet/minecraft/client/gui/DrawContext;drawTexture(Lnet/minecraft/util/Identifier;IIFFIIII)V";
+    //#else
+    private static final String BLIT = "Lnet/minecraft/client/gui/AbstractGui;blit(Lcom/mojang/blaze3d/matrix/MatrixStack;IIFFIIII)V";
+    //#endif
+
+    //#if MC >= 1.21.2
+    //$$ private static final int BLIT_X_INDEX = 2;
+    //#else
+    private static final int BLIT_X_INDEX = 1;
+    //#endif
+
 }

@@ -9,6 +9,7 @@
  * commercialize, or otherwise exploit, or create derivative works based
  * upon, this file or any other in this repository, all of which is reserved by Essential.
  */
+//#if MC < 26.4
 package gg.essential.gui.screenshot.image
 
 import gg.essential.gui.screenshot.downsampling.PixelBuffer
@@ -158,3 +159,4 @@ fun glPixelStore(pname: Int, param: Int) {
     //$$ GL11.glPixelStorei(pname, param)
     //#endif
 }
+//#endif

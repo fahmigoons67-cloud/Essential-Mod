@@ -24,28 +24,27 @@ import gg.essential.gui.EssentialPalette
 import gg.essential.gui.elementa.state.v2.State
 import gg.essential.gui.elementa.state.v2.memo
 import gg.essential.gui.elementa.state.v2.mutableStateOf
-import gg.essential.gui.screenshot.LocalScreenshot
-import gg.essential.gui.screenshot.RemoteScreenshot
 import gg.essential.gui.screenshot.ScreenshotId
 import gg.essential.gui.screenshot.editor.change.CropChange
 import gg.essential.gui.screenshot.editor.change.EditHistory
 import gg.essential.gui.screenshot.editor.tools.PenTool
 import gg.essential.gui.screenshot.image.ScreenshotImage
 import gg.essential.gui.screenshot.providers.RegisteredTexture
-import gg.essential.handlers.screenshot.ClientScreenshotMetadata
-import gg.essential.network.connectionmanager.media.IScreenshotManager
+import gg.essential.universal.UGraphics
 import gg.essential.universal.UResolution
+import gg.essential.universal.render.UGpuBuffer
+import gg.essential.universal.render.UGpuFormat
+import gg.essential.universal.render.UGpuTexture
 import gg.essential.util.animateColor
-import gg.essential.util.image.GpuTexture
+import gg.essential.util.image.bitmap.ByteBufferRgbaBitmap
 import gg.essential.vigilance.gui.VigilancePalette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.awt.image.BufferedImage
-import java.io.File
 import java.io.IOException
-import java.util.concurrent.CompletableFuture
 import javax.imageio.ImageIO
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Can be improved by abstracting cropping functions to a cropping [Tool] class
@@ -158,42 +157,46 @@ class ScreenshotCanvas(
         } childOf this
     }
 
-    /**
-     * Exports the screenshot currently being edited to a file
-     * If [temp] is true, the output is a temporary file.
-     * Otherwise, the output is stored inside the screenshot folder
-     * and the caller may refresh the view on completion.
-     */
-    fun exportImage(
-        source: ScreenshotId,
-        screenshotManager: IScreenshotManager,
-        temp: Boolean,
-        favorite: Boolean = false,
-    ): CompletableFuture<File> {
+    suspend fun exportImage(original: ScreenshotId): BufferedImage {
+        // Note: All current settings must be captured (and copied where mutable!) before we suspend
+        return exportImage(
+            original,
+            UResolution.scaleFactor.toFloat(),
+            screenshotDisplay.getWidth(),
+            editHistory.history.getUntracked().filterIsInstance<PenTool.PenVectorStroke>().map { it.copy() },
+            cropSettings.getUntracked(),
+        )
+    }
 
-        // Accessed early because it's needed on another thread and may have been reset by then
-        val cropSettings = cropSettings.getUntracked()
-
-        val completableFuture = CompletableFuture<File>()
-
-        val screenshot = source.open().use {
-            try {
-                ImageIO.read(it) ?: throw IOException("Failed to load original image from $source")
-            } catch (e: Exception) {
-                completableFuture.completeExceptionally(e)
-                return completableFuture
-            }
+    private suspend fun exportImage(
+        original: ScreenshotId,
+        guiScale: Float,
+        previewWidth: Float,
+        penStrokes: List<PenTool.PenVectorStroke>,
+        cropSettings: Crop,
+    ): BufferedImage {
+        val screenshot = withContext(Dispatchers.IO) {
+            original.open().use { ImageIO.read(it) }
+                ?: throw IOException("Failed to load original image from $original")
         }
 
-        val guiScale = UResolution.scaleFactor.toFloat()
         val fullWidth = screenshot.width
         val fullHeight = screenshot.height
-        val scale = fullWidth / (screenshotDisplay.getWidth() * guiScale)
+        val scale = fullWidth / (previewWidth * guiScale)
 
-        val texture = GpuTexture(fullWidth, fullHeight, GpuTexture.Format.RGBA8)
-        texture.clearColor()
+        val device = UGraphics.getDevice()
+        val texture = device.createTexture(
+            null,
+            UGpuTexture.Usage.COPY_DST + UGpuTexture.Usage.RENDER_ATTACHMENT + UGpuTexture.Usage.COPY_SRC,
+            UGpuFormat.DEFAULT_RGBA,
+            fullWidth,
+            fullHeight,
+        )
+        device.clearColor(texture, 0f, 0f, 0f, 0f)
+
+        val textureView = device.createTextureView(texture)
         val renderer = PenTool.RendererFactory.create()
-        renderer.render(texture.ucView, listOf(SpecialRenderer.Instance(
+        renderer.render(textureView, listOf(SpecialRenderer.Instance(
             0, 0, fullWidth, fullHeight,
             0, 0, fullWidth, fullHeight,
             PenTool.RenderState.create(
@@ -201,21 +204,41 @@ class ScreenshotCanvas(
                 fullWidth.toFloat(),
                 fullHeight.toFloat(),
                 scale,
-                editHistory.history.getUntracked().filterIsInstance<PenTool.PenVectorStroke>(),
+                penStrokes,
             )
         )))
         renderer.close()
-        val buffer = texture.readPixelColors(0, 0, fullWidth, fullHeight)
+        textureView.close()
+
+        val gpuBuffer = device.createBuffer(UGpuBuffer.Usage.COPY_DST + UGpuBuffer.Usage.MAP_READ, fullWidth * fullHeight * 4L)
+        device.copyTextureToBuffer(
+            texture, 0, 0,
+            gpuBuffer.slice(), 0, 0, fullWidth, fullHeight,
+            fullWidth, fullHeight, 0, 0
+        )
         texture.close()
-        // Fork as soon as we can to avoid freezing the main thread
-        Dispatchers.IO.dispatch(EmptyCoroutineContext) {
-            val imgData = IntArray(fullWidth * fullHeight)
+
+        device.createFence().use { fence ->
+            while (!fence.awaitCompletion(0)) {
+                kotlinx.coroutines.delay(10.milliseconds)
+            }
+        }
+
+        val mappedGpuBuffer = device.mapBuffer(gpuBuffer.slice(), read = true, write = false)
+        val buffer = ByteBufferRgbaBitmap(fullWidth, fullHeight, mappedGpuBuffer.data)
+        val imgData = IntArray(fullWidth * fullHeight)
+        withContext(Dispatchers.Default) {
             var i = 0
             for (y in (0 until buffer.height).reversed()) {
                 for (x in 0 until buffer.width) {
                     imgData[i++] = buffer[x, y].argb.toInt()
                 }
             }
+        }
+        mappedGpuBuffer.close()
+        gpuBuffer.close()
+
+        return withContext(Dispatchers.Default) {
             val image = BufferedImage(
                 fullWidth,
                 fullHeight,
@@ -230,27 +253,8 @@ class ScreenshotCanvas(
             val top = (fullHeight * cropSettings.top).toInt()
             val bottom = (fullHeight * cropSettings.bottom).toInt()
 
-            val croppedImage = screenshot.getSubimage(left, top, right - left, bottom - top)
-            if (temp) {
-                val tempFile = File.createTempFile("screenshot", null)
-                ImageIO.write(croppedImage, "png", tempFile)
-                completableFuture.complete(tempFile)
-            } else {
-                completableFuture.complete(
-                    screenshotManager.handleScreenshotEdited(
-                        source,
-                        when (source) {
-                            is LocalScreenshot -> screenshotManager.screenshotMetadataManager.getOrCreateMetadata(source.path)
-                            is RemoteScreenshot -> ClientScreenshotMetadata(source.media)
-                        },
-                        croppedImage,
-                        favorite,
-                    )
-                )
-            }
+            screenshot.getSubimage(left, top, right - left, bottom - top)
         }
-
-        return completableFuture
     }
 
     inner class ImageCropItem(val alignment: CropAlignment) : UIContainer() {

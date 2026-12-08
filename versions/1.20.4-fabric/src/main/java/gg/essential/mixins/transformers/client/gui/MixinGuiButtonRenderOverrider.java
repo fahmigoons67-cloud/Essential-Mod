@@ -34,13 +34,26 @@ public class MixinGuiButtonRenderOverrider {
     private boolean isMidOverride = false;
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void renderButton(final DrawContext context, final int mouseX, final int mouseY, final float delta, final CallbackInfo ci) {
+    private void renderButton(
+        final DrawContext context,
+        //#if MC < 26.4
+        final int mouseX, final int mouseY, final float delta,
+        //#endif
+        final CallbackInfo ci
+    ) {
         if (isEssentialProxyElement && !isMidOverride) {
             ci.cancel();
 
             isMidOverride = true; // allows this renderOverride to call back to this method via super freely
             //noinspection DataFlowIssue
-            ((EssentialProxyElement<?>) (Object) this).renderOverride(context, mouseX, mouseY, delta);
+            ((EssentialProxyElement<?>) (Object) this).renderOverride(
+                context,
+                //#if MC >= 26.4
+                //$$ context.mouseX(), context.mouseY(), context.partialTicks()
+                //#else
+                mouseX, mouseY, delta
+                //#endif
+            );
             isMidOverride = false;
         }
     }

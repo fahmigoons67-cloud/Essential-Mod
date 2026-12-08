@@ -11,10 +11,12 @@
  */
 package gg.essential.gui.multiplayer
 
+import gg.essential.elementa.components.image.extractMcScale
 import gg.essential.elementa.font.DefaultFonts.VANILLA_FONT_RENDERER
 import gg.essential.elementa.font.extractMcScale
 import gg.essential.elementa.renderer.fillMcScale
 import gg.essential.gui.EssentialPalette
+import gg.essential.gui.elementa.state.v2.MutableState
 import gg.essential.mixins.ext.client.gui.essential
 import gg.essential.mixins.ext.client.gui.ext
 import gg.essential.universal.UGraphics
@@ -53,8 +55,9 @@ import net.minecraft.client.gui.GuiListExtended
  */
 class DividerServerListEntry(
     private val owner: GuiMultiplayer,
-    private val title: String,
+    val title: String,
     private val adIndicator: Boolean = false,
+    private val expanded: MutableState<Boolean>? = null, // null if no expand/collapse functionality
 )
     //#if MC>=11600
     //$$ : ServerSelectionList.Entry()
@@ -70,6 +73,8 @@ class DividerServerListEntry(
     //$$ // Custom height is handled by Mixin_SelectionListDividers_GuiList(Extended) mixins
     //$$ // see also [ENTRY_HEIGHT_DIFFERENCE]
     //#endif
+
+    private var expandPos: Pair<Int, Int> = 0 to 0
 
     override fun drawEntry(
         //#if MC>=12000
@@ -89,13 +94,19 @@ class DividerServerListEntry(
         entryWidth: Int,
         entryHeight: Int,
         //#endif
+        //#if MC < 26.4
         mouseX: Int,
         mouseY: Int,
+        //#endif
         isSelected: Boolean,
-        //#if MC>=11200
+        //#if MC >= 1.12 && MC < 26.4
         partialTicks: Float
         //#endif
     ) {
+        //#if MC >= 26.4
+        //$$ val mouseX = drawContext.mouseX()
+        //$$ val mouseY = drawContext.mouseY()
+        //#endif
         //#if MC>=12109
         //$$ val x = this.x
         //$$ val y = this.contentY
@@ -126,9 +137,10 @@ class DividerServerListEntry(
 
         val titleWidth = UGraphics.getStringWidth(title)
         val adTextWidth = UGraphics.getStringWidth(AD_TEXT)
+        val expandIconWidth = if (expanded == null) 0 else 15
 
         if (adIndicator) {
-            val adTextX = x + entryWidth - adTextWidth - 5
+            val adTextX = x + entryWidth - adTextWidth - 5 - expandIconWidth
 
             VANILLA_FONT_RENDERER.extractMcScale(
                 extractor,
@@ -150,7 +162,18 @@ class DividerServerListEntry(
             }
         }
 
-        val rightPadding = if (adIndicator) adTextWidth + 6 + 5 else 5
+        if (expanded != null) {
+            val expandX = x + entryWidth - expandIconWidth - 1
+            val expandY = textY + 1
+
+            val icon = if (expanded.getUntracked()) DOWN_ICON else UP_ICON
+            icon.extractMcScale(extractor, expandX + 1.0f , expandY + 1.0f, 7.0f, 4.0f, EssentialPalette.COMPONENT_BACKGROUND)
+            icon.extractMcScale(extractor, expandX.toFloat() , expandY.toFloat(), 7.0f, 4.0f, EssentialPalette.TEXT_DISABLED)
+
+            expandPos = expandX - 2 to expandY - 3
+        }
+
+        val rightPadding = expandIconWidth + if (adIndicator) adTextWidth + 6 + 5 else 5
 
         extractor.fillMcScale(
            (x + titleWidth + 6).toFloat(),
@@ -179,9 +202,11 @@ class DividerServerListEntry(
     //#if MC>=11600
     //$$ // Prevent selecting the divider entries
     //#if MC>=12109
-    //$$ override fun mouseClicked(click: net.minecraft.client.gui.Click, doubled: Boolean): Boolean = false
+    //$$ override fun mouseClicked(click: net.minecraft.client.gui.Click, doubled: Boolean): Boolean
+    //$$     = mouseClickedExpandIcon(click.x.toInt(), click.y.toInt())
     //#else
-    //$$ override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = false
+    //$$ override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean
+    //$$     = mouseClickedExpandIcon(mouseX.toInt(), mouseY.toInt())
     //#endif
     //#else
     //#if MC>=11200
@@ -197,12 +222,18 @@ class DividerServerListEntry(
         mouseEvent: Int,
         relativeX: Int,
         relativeY: Int
-    ): Boolean {
-        return false
-    }
+    ): Boolean = mouseClickedExpandIcon(mouseX, mouseY)
 
     override fun mouseReleased(slotIndex: Int, x: Int, y: Int, mouseEvent: Int, relativeX: Int, relativeY: Int) {}
     //#endif
+
+    private fun mouseClickedExpandIcon(mouseX: Int, mouseY: Int): Boolean {
+        if (expanded != null && mouseX >= expandPos.first && mouseX <= expandPos.first + 11 && mouseY >= expandPos.second && mouseY <= expandPos.second + 10) {
+            expanded.set { !it }
+            return true
+        }
+        return false
+    }
 
     //#if MC>=12109
     //$$ override fun connect() {}
@@ -221,5 +252,8 @@ class DividerServerListEntry(
         const val ENTRY_HEIGHT_DIFFERENCE = SERVER_ENTRY_HEIGHT - DIVIDER_ENTRY_HEIGHT
 
         const val AD_TEXT = "[Ad]"
+
+        private val UP_ICON = EssentialPalette.ARROW_UP_7X4.create()
+        private val DOWN_ICON = EssentialPalette.ARROW_DOWN_7X4.create()
     }
 }

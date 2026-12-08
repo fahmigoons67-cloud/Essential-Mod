@@ -13,12 +13,20 @@ package gg.essential.gui.proxies
 
 import gg.essential.universal.UGraphics
 import gg.essential.universal.UResolution
+import gg.essential.universal.render.UGpuBuffer
+import gg.essential.universal.render.UGpuTexture
 import gg.essential.universal.render.URenderPipeline
 import gg.essential.universal.shader.BlendState
 import gg.essential.util.ResourceManagerUtil
-import gg.essential.util.image.GpuTexture
+import gg.essential.util.image.bitmap.Bitmap
+import gg.essential.util.image.bitmap.ByteBufferRgbaBitmap
 import gg.essential.util.image.bitmap.forEachPixel
+import org.lwjgl.opengl.GL11
 import java.awt.Color
+
+//#if MC >= 26.2
+//$$ import com.mojang.blaze3d.systems.RenderSystem
+//#endif
 
 class TintVanillaButtonsEffectShared {
 
@@ -54,8 +62,8 @@ class TintVanillaButtonsEffectShared {
     companion object {
 
         init {
-            // reset averageVanillaButtonColor when the resources are reloaded
-            ResourceManagerUtil.onResourceManagerReload {
+            ResourceManagerUtil.onResourceManagerReloadCompleted {
+                // Clear the average color when resources reload
                 averageVanillaButtonColor = null
                 satisfiedWithAverageColor = false
                 lastHighestButtonAlpha = 0
@@ -68,7 +76,7 @@ class TintVanillaButtonsEffectShared {
         private var lastHighestButtonAlpha = 0
         private var lastHighestAlphaTime = 0L
 
-        fun averageButtonColor(texture: GpuTexture, x: Int, y: Int, width: Int, height: Int): Color? {
+        fun averageButtonColor(texture: UGpuTexture, x: Int, y: Int, width: Int, height: Int): Color? {
             if (satisfiedWithAverageColor) return averageVanillaButtonColor
 
             if (lastHighestAlphaTime != 0L && System.currentTimeMillis() - lastHighestAlphaTime > 5000L) {
@@ -87,29 +95,29 @@ class TintVanillaButtonsEffectShared {
 
             val yGl = texture.height - (y + height) // flip y for OpenGL coordinates
 
-            val bitmap = texture.readPixelColors(x, yGl, width, height)
-
             val prevHighestAlpha = lastHighestButtonAlpha
 
-            bitmap.forEachPixel { pixel, _, _ ->
-                val alpha = pixel.a.toInt()
-                val red = pixel.r.toInt()
-                val green = pixel.g.toInt()
-                val blue = pixel.b.toInt()
+            readPixelColors(texture, x, yGl, width, height) { bitmap ->
+                bitmap.forEachPixel { pixel, _, _ ->
+                    val alpha = pixel.a.toInt()
+                    val red = pixel.r.toInt()
+                    val green = pixel.g.toInt()
+                    val blue = pixel.b.toInt()
 
-                if (alpha > 0 && (red > 0 || green > 0 || blue > 0)) { // ignore black or fully transparent pixels
-                    val alphaMultiplier = alpha / 255.0f
-                    r += red / alphaMultiplier // un-premultiply the alpha
-                    g += green / alphaMultiplier
-                    b += blue / alphaMultiplier
-                    count++
+                    if (alpha > 0 && (red > 0 || green > 0 || blue > 0)) { // ignore black or fully transparent pixels
+                        val alphaMultiplier = alpha / 255.0f
+                        r += red / alphaMultiplier // un-premultiply the alpha
+                        g += green / alphaMultiplier
+                        b += blue / alphaMultiplier
+                        count++
 
-                    // title screen buttons fade in at the start and thus the low alpha may result in a low precision un-premultiplied color
-                    // so we will track the highest alpha we have seen so far and improve our average color until we are satisfied
-                    if (alpha > lastHighestButtonAlpha) {
-                        lastHighestButtonAlpha = alpha
-                        lastHighestAlphaTime = System.currentTimeMillis()
-                        satisfiedWithAverageColor = alpha > 64 // testing shows this is sufficient precision to un-premultiply
+                        // title screen buttons fade in at the start and thus the low alpha may result in a low precision un-premultiplied color
+                        // so we will track the highest alpha we have seen so far and improve our average color until we are satisfied
+                        if (alpha > lastHighestButtonAlpha) {
+                            lastHighestButtonAlpha = alpha
+                            lastHighestAlphaTime = System.currentTimeMillis()
+                            satisfiedWithAverageColor = alpha > 64 // testing shows this is sufficient precision to un-premultiply
+                        }
                     }
                 }
             }
@@ -122,6 +130,45 @@ class TintVanillaButtonsEffectShared {
             }
 
             return averageVanillaButtonColor
+        }
+
+        /**
+         * Reads the given area of [texture] and passes it to [block].
+         * The [Bitmap] is only valid until [block] returns.
+         */
+        private inline fun readPixelColors(texture: UGpuTexture, x: Int, y: Int, width: Int, height: Int, block: (Bitmap) -> Unit) {
+            val device = UGraphics.getDevice()
+            device.createBuffer(UGpuBuffer.Usage.COPY_DST + UGpuBuffer.Usage.MAP_READ, width * height * 4L).use { buffer ->
+                device.copyTextureToBuffer(
+                    texture, x, y,
+                    buffer.slice(), 0, 0, width, height,
+                    width, height, 0, 0,
+                )
+
+                // Mapping does not necessarily wait for the copy to complete (e.g. persistently mapped buffers), so we
+                // need to explicitly wait for it.
+                //#if MC >= 26.2
+                //$$ // UC's fence cannot be awaited until the frame has been submitted, so we need to submit explicitly.
+                //$$ // Both B3D backends return the same command encoder, so this includes the copy recorded by UC above.
+                //$$ val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
+                //$$ val fence = commandEncoder.createFence()
+                //$$ try {
+                //$$     commandEncoder.submit()
+                //$$     fence.awaitCompletion(Long.MAX_VALUE)
+                //$$ } finally {
+                //$$     fence.close()
+                //$$ }
+                //#else
+                device.createFence().use { fence ->
+                    GL11.glFlush() // fence is awaited without SYNC_FLUSH_COMMANDS_BIT, so we need to flush to not wait forever
+                    fence.awaitCompletion(Long.MAX_VALUE)
+                }
+                //#endif
+
+                device.mapBuffer(buffer.slice(), read = true, write = false).use { mappedBuffer ->
+                    block(ByteBufferRgbaBitmap(width, height, mappedBuffer.data))
+                }
+            }
         }
 
         val NON_WHITE_TINT_PIPELINE: URenderPipeline = URenderPipeline.builderWithLegacyShader(

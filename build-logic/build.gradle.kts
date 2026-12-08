@@ -26,13 +26,13 @@ dependencies {
     implementation(gradleApi())
     implementation(localGroovy())
 
-    val kotlinCompilerVersion = "2.3.0"
+    val kotlinCompilerVersion = "2.4.21"
 
     implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinCompilerVersion")
     implementation("org.jetbrains.kotlin:kotlin-serialization:$kotlinCompilerVersion")
     implementation("org.jetbrains.dokka:dokka-gradle-plugin:1.8.10")
     implementation("org.jetbrains.kotlinx:binary-compatibility-validator:0.18.1")
-    runtimeOnly("org.jetbrains.kotlin:kotlin-metadata-jvm:2.2.0") // for binary-compatibility-validator
+    runtimeOnly("org.jetbrains.kotlin:kotlin-metadata-jvm:$kotlinCompilerVersion") // for binary-compatibility-validator
     implementation("com.gradleup.shadow:com.gradleup.shadow.gradle.plugin:8.3.7")
     implementation("org.ow2.asm:asm-commons:9.9.1")
     implementation ("com.google.guava:guava:30.1.1-jre")
@@ -41,11 +41,7 @@ dependencies {
         exclude("com.github.replaymod", "preprocessor")
     }
     // TODO remove once EGT is updated
-    implementation("com.github.replaymod:preprocessor:221276c7d!!")
-    // TODO remove once preprocessor+EGT are updated
-    implementation("com.github.replaymod:remap:651e2e0a2!!") {
-        exclude("org.jetbrains.kotlin", "kotlin-compiler-embeddable")
-    }
+    implementation("com.github.replaymod:preprocessor:dc13fe6d5bd71a5eccbf895aa332c73f58e32e50!!")
 }
 
 gradlePlugin {

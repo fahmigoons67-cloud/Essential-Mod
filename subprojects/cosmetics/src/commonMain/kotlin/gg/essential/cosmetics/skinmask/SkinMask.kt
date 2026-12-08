@@ -29,13 +29,13 @@ class SkinMask(val parts: Map<EnumPart, Mask>) {
         return skin.mutableCopy().apply { applyTo(this) }
     }
 
-    fun applyTo(skin: MutableBitmap) {
+    fun applyTo(skin: MutableBitmap, maskedColor: Color = Color(0u)) {
         for ((part, mask) in parts) {
             val box = SKIN_PARTS[part] ?: continue
             for (y in 0 until box.height) {
                 for (x in 0 until box.width) {
                     if (!mask[x, y]) {
-                        skin[box.x + x, box.y + y] = Color(0u)
+                        skin[box.x + x, box.y + y] = maskedColor
                     }
                 }
             }

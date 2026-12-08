@@ -21,6 +21,7 @@ import gg.essential.universal.UMath;
 import gg.essential.universal.UMatrixStack;
 import gg.essential.universal.UResolution;
 import gg.essential.universal.USound;
+import kotlin.Pair;
 import gg.essential.universal.render.UGpuDevice;
 import gg.essential.universal.render.UGpuFormat;
 import gg.essential.universal.render.UGpuSampler;
@@ -119,6 +120,8 @@ public class
     private long prevTime = System.currentTimeMillis();
     private float deltaTimeLimitedByDragTime = 0;
 
+    // If not-null imposes an index range limit on the draggable area, from (inclusive) -> to (inclusive).
+    public @Nullable Pair<Integer, Integer> draggableRange = null;
 
     public GuiDragDropEntryHandler(GuiScreen screen, Runnable runForDataChange, Runnable runForDrawChange,
                                    Runnable mouseReleaseAction, Consumer<ScreenPosition> indicatorPositionUpdater,
@@ -208,6 +211,17 @@ public class
 
 
     public void setPendingDraggedEntryState(E entry, List<E> originalContainer, double mouseXOffset, double mouseYOffset, int originalIndex, double mouseX, double mouseY, boolean mustReturnToOriginalList) {
+        if (draggableRange != null) {
+            // If we have range limits, and the index exceeds them, reject the drag
+            if (draggableRange.getFirst() < 0
+                    || originalIndex < draggableRange.getFirst()
+                    || originalIndex > draggableRange.getSecond()) {
+                pendingDraggedEntryState = null;
+                return;
+            }
+            // Adjust the list index to be relative to the range start
+            originalIndex -= draggableRange.getFirst();
+        }
         pendingDraggedEntryState = new ResourceEntryDragState<>(entry, originalContainer, mouseXOffset, mouseYOffset, originalIndex, mouseX, mouseY, mustReturnToOriginalList);
     }
 
@@ -276,7 +290,9 @@ public class
         endDrag(destination != draggedEntryState.originalContainer || index != draggedEntryState.originalIndex);
 
         // select the entry if necessary
-        setSelected.accept(destination == list, entry, index);
+        setSelected.accept(destination == list, entry,
+                // Reverts the adjustment from setPendingDraggedEntryState() for the external list index
+                draggableRange != null ? index + draggableRange.getFirst() : index);
     }
 
     public void revertDraggedEntryToOriginalContainer(@Nullable List<?> list, @Nullable List<?> otherList) {
@@ -295,7 +311,7 @@ public class
         runForDrawChange.run();
     }
 
-    public void drawDraggedEntryWithinBounds(GuiDrawScreenEvent event, int width, int height, int padUIBlockWidth, int padEntryRenderWidth, int xBound, int yBound, int x2Bound, int y2Bound) {
+    public void drawDraggedEntryWithinBounds(GuiDrawScreenEvent event, int width, int height, int padUIBlockWidth, int padEntryRenderWidth, int outlineOffsetX, int xBound, int yBound, int x2Bound, int y2Bound) {
         // positions calculated as int to align elementa components with the vanilla rendering of the entry itself
 
         // we must cast int before the subtraction to align correctly with the original entry position
@@ -316,14 +332,14 @@ public class
             y2 = y2Bound;
         }
 
-        drawDraggedEntry(event, width, height, padEntryRenderWidth, x, y, x2, y2);
+        drawDraggedEntry(event, width, height, padEntryRenderWidth, outlineOffsetX, x, y, x2, y2);
     }
 
-    private void drawDraggedEntry(GuiDrawScreenEvent event, int width, int height, int padEntryRenderWidth, int x, int y, int x2, int y2) {
+    private void drawDraggedEntry(GuiDrawScreenEvent event, int width, int height, int padEntryRenderWidth, int outlineOffsetX, int x, int y, int x2, int y2) {
         ScreenPosition newDragCenter = new ScreenPosition(x + width / 2.0, y + height / 2.0);
         boolean posChanged = draggedEntryState.updatePos(newDragCenter);
 
-        UGpuTextureView textureView = doDrawDraggedEntryToTexture(event.getMatrixStack(), event, width + padEntryRenderWidth, height, x, y, x2, y2);
+        UGpuTextureView textureView = doDrawDraggedEntryToTexture(event.getMatrixStack(), event, width + padEntryRenderWidth, height, outlineOffsetX, x, y, x2, y2);
 
         McElementaExtractor extractor = new McElementaExtractor(event.getDrawContext());
         extractor.blit(
@@ -350,7 +366,7 @@ public class
         }
     }
 
-    private UGpuTextureView doDrawDraggedEntryToTexture(UMatrixStack matrixStack, GuiDrawScreenEvent event, int width, int height, int x, int y, int x2, int y2) {
+    private UGpuTextureView doDrawDraggedEntryToTexture(UMatrixStack matrixStack, GuiDrawScreenEvent event, int width, int height, int outlineOffsetX, int x, int y, int x2, int y2) {
         UGpuDevice device = UGraphics.getDevice();
         int textureWidth = UResolution.getViewportWidth();
         int textureHeight = UResolution.getViewportHeight();
@@ -405,7 +421,7 @@ public class
         //#else
         McElementaExtractor extractor = new McElementaExtractor(new UDrawContext(matrixStack));
         //#endif
-        renderBackgroundWithBorder(extractor, x, y, x2, y2);
+        renderBackgroundWithBorder(extractor, x + outlineOffsetX, y, x2 + outlineOffsetX, y2);
         extractor.close();
 
         //#if MC>=1.21.6
@@ -414,11 +430,16 @@ public class
         //$$ int orgY = draggedEntryState.entry.getY();
         //$$ int orgWidth = draggedEntryState.entry.getWidth();
         //$$ int orgHeight = draggedEntryState.entry.getHeight();
+        //$$ // Adjust position and height like older MC versions did internally. Width is unchanged as previous versions never passed it along either.
         //$$ draggedEntryState.entry.setX(x - 2);
         //$$ draggedEntryState.entry.setY(y - 2);
-        //$$ draggedEntryState.entry.setWidth(width + 4);
+        //$$ draggedEntryState.entry.setWidth(width);
         //$$ draggedEntryState.entry.setHeight(height + 4);
+        //#if MC >= 26.4
+        //$$ draggedEntryState.entry.extractContent(context, true);
+        //#else
         //$$ draggedEntryState.entry.render(context, event.getMouseX(), event.getMouseY(), true, event.getPartialTicks());
+        //#endif
         //$$ draggedEntryState.entry.setX(orgX);
         //$$ draggedEntryState.entry.setY(orgY);
         //$$ draggedEntryState.entry.setWidth(orgWidth);
@@ -439,7 +460,9 @@ public class
         //#endif
 
         //#if MC >= 1.21.6
-        //#if MC >= 26.1
+        //#if MC >= 26.4
+        //$$ context.extractDeferredElements();
+        //#elseif MC >= 26.1
         //$$ context.extractDeferredElements(event.getMouseX(), event.getMouseY(), event.getPartialTicks());
         //#elseif MC >= 1.21.11
         //$$ context.drawDeferredElements();
@@ -590,6 +613,19 @@ public class
 
     public void placeIndicatorInListAtIndex(List<E> list, int index, @Nullable List<E> otherList,
                                             int immovableEntryCountStart, int immovableEntryCountEnd) {
+        if (draggableRange != null) {
+            int offset = draggableRange.getFirst();
+            // If the offset is negative then the range is invalid (this drag should never have started, checking just in case)
+            if (offset < 0) return;
+
+            // Adjust the index to be relative to the range start
+            if (index < offset) index = 0; // Min 0
+            else index -= offset;
+        }
+
+        // Max (list.size - 1)
+        if (index >= list.size()) index = list.size() - 1;
+
         // do not place indicator if the dragged entry must only return to its original list and this is not the original list
         if (draggedEntryState.mustReturnToOriginalList && list != draggedEntryState.originalContainer) {
             if (clearListIndicators(list, otherList)) runForDrawChange.run();
@@ -670,7 +706,9 @@ public class
     //#endif
     //$$        )) {
     //$$
-    //#if MC>=12109
+    //#if MC >= 26.4
+    //$$        @Override public void extractContent(GuiGraphicsExtractor context, boolean hovered) {
+    //#elseif MC >= 1.21.9
     //$$        @Override public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
     //#elseif MC>=12000
     //$$        @Override public void render(final DrawContext context, final int index, final int y, final int x, final int entryWidth, final int entryHeight, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {
@@ -710,7 +748,9 @@ public class
     //#endif
     //$$            new FakeIPack()){
     //$$
-    //#if MC>=12109
+    //#if MC >= 26.4
+    //$$        @Override public void extractContent(GuiGraphicsExtractor context, boolean hovered) {
+    //#elseif MC >= 1.21.9
     //$$        @Override public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
     //#elseif MC>=12000
     //$$        @Override public void render(final DrawContext context, final int index, final int y, final int x, final int entryWidth, final int entryHeight, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {

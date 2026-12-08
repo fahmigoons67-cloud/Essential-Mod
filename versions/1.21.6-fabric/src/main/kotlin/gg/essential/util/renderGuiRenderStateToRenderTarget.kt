@@ -13,6 +13,8 @@ package gg.essential.util
 
 import com.mojang.blaze3d.systems.RenderSystem
 import gg.essential.universal.UGraphics
+import gg.essential.universal.render.UGpuFormat
+import gg.essential.universal.render.UGpuTexture
 import gg.essential.universal.render.UGpuTextureView
 import gg.essential.universal.render.URenderPipeline
 import gg.essential.universal.shader.BlendState
@@ -48,20 +50,21 @@ fun renderGuiRenderStateToTexture(guiRenderState: GuiRenderState): GpuTexture {
  * doesn't respect [RenderSystem.outputColorTextureOverride].
  */
 fun renderGuiRenderStateToTexture(guiRenderState: GuiRenderState, resultColor: UGpuTextureView) {
+    val device = UGraphics.getDevice()
     val mc = MinecraftClient.getInstance()
-    val mcColor = platform.mcFrameBufferColorTexture
-    val mcDepth = platform.mcFrameBufferDepthTexture!!
+    val mcColor = platform.mcFrameBufferColorTexture.uc
+    val mcDepth = platform.mcFrameBufferDepthTexture!!.uc
 
     val width = mcColor.width
     val height = mcColor.height
 
     // Backup framebuffer
-    val orgColor = platform.newGpuTexture(width, height, GpuTexture.Format.RGBA8)
-    val orgDepth = platform.newGpuTexture(width, height, GpuTexture.Format.DEPTH32)
-    orgColor.copyFrom(mcColor)
-    orgDepth.copyFrom(mcDepth)
-    mcColor.clearColor()
-    mcDepth.clearDepth()
+    val orgColor = device.createTexture(null, UGpuTexture.Usage.COPY_DST + UGpuTexture.Usage.COPY_SRC, UGpuFormat.DEFAULT_RGBA, width, height)
+    val orgDepth = device.createTexture(null, UGpuTexture.Usage.COPY_DST + UGpuTexture.Usage.COPY_SRC, UGpuFormat.DEFAULT_DEPTH, width, height)
+    device.copyTextureToTexture(mcColor, orgColor)
+    device.copyTextureToTexture(mcDepth, orgDepth)
+    device.clearColor(mcColor, 0f, 0f, 0f, 0f)
+    device.clearDepth(mcDepth, if (platform.usesReversedZ) 0.0 else 1.0)
 
     // Backup projection matrix
     // GuiRenderer replaces this buffer with its own, which is invalidated in its `close`, so we need to backup
@@ -105,12 +108,11 @@ fun renderGuiRenderStateToTexture(guiRenderState: GuiRenderState, resultColor: U
     RenderSystem.setShaderFog(orgShaderFog)
 
     // Copy framebuffer to texture
-    platform.wrapGpuTexture(GpuTexture.Format.RGBA8, resultColor)
-        .copyFrom(mcColor)
+    device.copyTextureToTexture(mcColor, resultColor.texture)
 
     // Restore framebuffer
-    mcColor.copyFrom(orgColor)
-    mcDepth.copyFrom(orgDepth)
+    device.copyTextureToTexture(orgColor, mcColor)
+    device.copyTextureToTexture(orgDepth, mcDepth)
     orgColor.close()
     orgDepth.close()
 }

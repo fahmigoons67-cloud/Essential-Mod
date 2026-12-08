@@ -58,8 +58,16 @@ public class MixinGuiScreen implements EssentialPostScreenDrawHook, EssentialGui
 
     @Inject(method = "drawScreen", at = @At("HEAD"))
     //#if MC>=12000
+    //#if MC >= 26.4
+    //$$ private void drawScreen(GuiGraphicsExtractor context, CallbackInfo ci) {
+    //$$     GuiGraphicsExtractorAccessor acc = (GuiGraphicsExtractorAccessor) context;
+    //$$     int mouseX = acc.getMouseX();
+    //$$     int mouseY = acc.getMouseY();
+    //$$     float partialTicks = context.partialTicks();
+    //#else
     //$$ private void drawScreen(DrawContext context, int mouseX, int mouseY, float partialTicks, CallbackInfo ci,
     //$$                         @Local(ordinal = 0, argsOnly = true) LocalIntRef mouseXRef, @Local(ordinal = 1, argsOnly = true) LocalIntRef mouseYRef) {
+    //#endif
     //$$     UMatrixStack matrixStack = new UMatrixStack(context.getMatrices());
     //$$     UDrawContext drawContext = new UDrawContext(context, matrixStack);
     //#elseif MC>=11400
@@ -77,16 +85,32 @@ public class MixinGuiScreen implements EssentialPostScreenDrawHook, EssentialGui
 
         // Overwrite the mouse X/Y if it was changed during the event (but don't mess with it if we don't need to)
         if (event.getMouseX() != event.getOriginalMouseX()) {
+            //#if MC >= 26.4
+            //$$ acc.setMouseX(event.getMouseX());
+            //#else
             mouseXRef.set(event.getMouseX());
+            //#endif
         }
         if (event.getMouseY() != event.getOriginalMouseY()) {
+            //#if MC >= 26.4
+            //$$ acc.setMouseY(event.getMouseY());
+            //#else
             mouseYRef.set(event.getMouseY());
+            //#endif
         }
     }
 
     @Inject(method = "drawScreen", at = @At("TAIL"))
     //#if MC>=12000
+    //#if MC >= 26.4
+    //$$ private void drawScreenPost(GuiGraphicsExtractor context, CallbackInfo ci) {
+    //$$     GuiGraphicsExtractorAccessor acc = (GuiGraphicsExtractorAccessor) context;
+    //$$     int mouseX = acc.getMouseX();
+    //$$     int mouseY = acc.getMouseY();
+    //$$     float partialTicks = context.partialTicks();
+    //#else
     //$$ private void drawScreenPost(DrawContext context, int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
+    //#endif
     //$$     UMatrixStack matrixStack = new UMatrixStack(context.getMatrices());
     //$$     UDrawContext drawContext = new UDrawContext(context, matrixStack);
     //#elseif MC>=11400
@@ -98,8 +122,16 @@ public class MixinGuiScreen implements EssentialPostScreenDrawHook, EssentialGui
         UMatrixStack matrixStack = new UMatrixStack();
         UDrawContext drawContext = new UDrawContext(matrixStack);
     //#endif
-        guiScreenHook.drawScreen(drawContext, mouseX, mouseY, partialTicks, true);
+        GuiDrawScreenEvent event = guiScreenHook.drawScreen(drawContext, mouseX, mouseY, partialTicks, true);
         essential$afterDraw(drawContext, mouseX, mouseY, partialTicks);
+        //#if MC >= 26.4
+        //$$ if (event.getMouseX() != event.getOriginalMouseX()) {
+        //$$     acc.setMouseX(event.getMouseX());
+        //$$ }
+        //$$ if (event.getMouseY() != event.getOriginalMouseY()) {
+        //$$     acc.setMouseY(event.getMouseY());
+        //$$ }
+        //#endif
     }
 
     @Override

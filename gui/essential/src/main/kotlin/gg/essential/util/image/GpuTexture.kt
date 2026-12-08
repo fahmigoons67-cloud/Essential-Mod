@@ -15,8 +15,6 @@ import gg.essential.model.util.Color
 import gg.essential.universal.render.UGpuTexture
 import gg.essential.universal.render.UGpuTextureView
 import gg.essential.util.GuiEssentialPlatform.Companion.platform
-import gg.essential.util.image.bitmap.Bitmap
-import java.nio.FloatBuffer
 
 interface GpuTexture : AutoCloseable {
     val uc: UGpuTexture
@@ -40,12 +38,6 @@ interface GpuTexture : AutoCloseable {
 
     fun clearColor(color: Color = Color(0u))
     fun clearDepth(depth: Float = if (platform.usesReversedZ) 0f else 1f)
-
-    fun readPixelColor(x: Int, y: Int): Color = readPixelColors(x, y, 1, 1)[0, 0]
-    fun readPixelDepth(x: Int, y: Int): Float = readPixelDepths(x, y, 1, 1).get(0)
-
-    fun readPixelColors(x: Int, y: Int, width: Int, height: Int): Bitmap
-    fun readPixelDepths(x: Int, y: Int, width: Int, height: Int): FloatBuffer
 
     enum class Format(val isColor: Boolean) {
         RGBA8(true),

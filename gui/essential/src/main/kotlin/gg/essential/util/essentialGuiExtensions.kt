@@ -30,7 +30,6 @@ import gg.essential.elementa.utils.withAlpha
 import gg.essential.gui.EssentialPalette
 import gg.essential.gui.common.AbstractTooltip
 import gg.essential.gui.common.EssentialTooltip
-import gg.essential.gui.common.ImageLoadCallback
 import gg.essential.gui.common.LayoutDslTooltip
 import gg.essential.gui.common.bindParent
 import gg.essential.gui.common.constraints.DivisionConstraint
@@ -45,18 +44,18 @@ import gg.essential.gui.image.ImageFactory
 import gg.essential.gui.layoutdsl.*
 import gg.essential.gui.util.hoveredStateV2
 import gg.essential.gui.util.isComponentInParentChain
+import gg.essential.universal.UGraphics
 import gg.essential.universal.UMouse
 import gg.essential.universal.render.UGpuSampler
 import gg.essential.vigilance.utils.onLeftClick
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.withContext
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.util.concurrent.CompletableFuture
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 
 @Deprecated("Use LayoutDSL instead")
@@ -179,7 +178,9 @@ fun <T : UIComponent> T.bindEssentialTooltip(
  * @param windowPadding Sets the padding from the window borders. The tooltip will be constrained to stay within the window+padding. Disabled if null
  */
 @JvmOverloads
-@Deprecated("Use `Modifier.hoverTooltip` instead")
+@Deprecated("Use `Modifier.hoverTooltip` instead. " +
+        "Be aware that this function does not use hover scopes, and directly uses the hover state of the component it's called upon. " +
+        "Consider adding `Modifier.hoverScope` as well.")
 @Suppress("DEPRECATION")
 fun <T : UIComponent> T.bindHoverEssentialTooltip(
     tooltipContent: State<String>,
@@ -554,12 +555,16 @@ fun Color.darker(percentage: Float): Color {
     )
 }
 
-suspend fun loadUIImage(image: BufferedImage): UIImage = suspendCoroutine { continuation ->
-    val uiImage = UIImage(CompletableFuture.completedFuture(image))
-    uiImage.supply(ImageLoadCallback {
-        continuation.resume(uiImage)
-    })
-}
+suspend fun loadUIImage(image: BufferedImage): UIImage =
+    UIImage(CompletableFuture.completedFuture(null))
+        .apply {
+            imageWidth = image.width.toFloat()
+            imageHeight = image.height.toFloat()
+            withContext(Dispatchers.Default) {
+                val texture = UGraphics.getTexture(image)
+                applyTexture(texture)
+            }
+        }
 
 val UGpuSampler.Companion.NEAREST: UGpuSampler
     get() = UGpuSampler(

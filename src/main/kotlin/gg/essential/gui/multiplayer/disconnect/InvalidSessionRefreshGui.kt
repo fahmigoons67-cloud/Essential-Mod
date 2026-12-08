@@ -15,13 +15,18 @@ import gg.essential.Essential
 import gg.essential.config.EssentialConfig
 import gg.essential.elementa.font.DefaultFonts
 import gg.essential.elementa.font.extractMcScale
-import gg.essential.elementa.state.BasicState
 import gg.essential.elementa.utils.getStringSplitToWidth
 import gg.essential.gui.account.factory.ManagedSessionFactory
 import gg.essential.gui.menu.AccountManager
 import gg.essential.gui.modals.AddAccountModal
 import gg.essential.universal.UMinecraft
+import gg.essential.universal.UScreen
 import gg.essential.util.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import net.minecraft.client.gui.GuiButton
 import net.minecraft.client.gui.GuiDisconnected
 import net.minecraft.client.gui.GuiScreen
@@ -35,7 +40,6 @@ import net.minecraft.client.gui.GuiMainMenu
 //#endif
 
 import java.awt.Color
-import java.util.concurrent.TimeUnit
 
 class InvalidSessionRefreshGui(
     private val screen: GuiDisconnected,
@@ -43,7 +47,6 @@ class InvalidSessionRefreshGui(
     private val serverDataInfo: ServerDataInfo,
 ) {
 
-    private var refreshButtonState = BasicState(true)
     private var errorMessage: String = ""
 
     private lateinit var returnButton: GuiButton
@@ -54,19 +57,20 @@ class InvalidSessionRefreshGui(
     private var isAccountManaged = Essential.getInstance().sessionFactories.filterIsInstance<ManagedSessionFactory>()
         .any { UUIDUtil.getClientUUID() in it.sessions }
 
-    init {
-        if (EssentialConfig.autoRefreshSession) {
-            if (!ServerConnectionUtil.hasRefreshed) {
-                refreshButtonState.set(false)
-                Multithreading.scheduleOnMainThread({
-                    refreshAndRejoin()
-                }, 1L, TimeUnit.SECONDS)
-            }
-        }
+    private var refreshJob: Job? = null
 
-        refreshButtonState.onSetValue {
-            refreshSessionButton.enabled = it
+    init {
+        if (EssentialConfig.autoRefreshSession && !ServerConnectionUtil.hasRefreshed) {
+            startRefreshAndRejoin()
         }
+    }
+
+    /** Called when the screen is closed. */
+    fun onClosed() {
+        // Note: Both the success and the failure path of [refreshAndRejoin] (re-)open a screen, and therefore end up
+        //       cancelling their own job. That's fine as long as they don't suspend after doing so.
+        refreshJob?.cancel()
+        refreshJob = null
     }
 
     private fun makeButton(id: Int, x: Int, y: Int, width: Int, height: Int, text: String): GuiButton {
@@ -95,7 +99,7 @@ class InvalidSessionRefreshGui(
             returnButton.height,
             "Refresh session and rejoin",
         )
-        refreshSessionButton.enabled = refreshButtonState.get()
+        refreshSessionButton.enabled = refreshJob?.isActive != true
 
         val alwaysRefreshWidth = refreshSessionButton.width / 4
         alwaysRefreshButton = makeButton(
@@ -169,7 +173,10 @@ class InvalidSessionRefreshGui(
         if (!button.enabled) return
 
         when (button) {
-            refreshSessionButton -> { refreshAndRejoin() }
+            refreshSessionButton -> {
+                refreshSessionButton.enabled = false
+                startRefreshAndRejoin()
+            }
             alwaysRefreshButton -> {
                 val autoRefresh = !EssentialConfig.autoRefreshSession
                 EssentialConfig.autoRefreshSession = autoRefresh
@@ -180,32 +187,40 @@ class InvalidSessionRefreshGui(
                 //#endif
             }
             addAccountButton -> {
-                GuiUtil.openScreen { GuiMainMenu() }
+                UScreen.displayScreen(GuiMainMenu())
                 GuiUtil.pushModal { AddAccountModal(it) }
             }
         }
     }
 
-    private fun refreshAndRejoin() {
-        refreshButtonState.set(false)
+    private fun startRefreshAndRejoin() {
+        refreshJob?.cancel()
+        // Note: Not using `Game.immediate`, so this is deferred until after the screen has been constructed and opened,
+        //       and until after `Screen.mouseClick` has returned.
+        refreshJob = CoroutineScope(Dispatchers.Game).launch { refreshAndRejoin() }
+    }
 
-        AccountManager.refreshCurrentSession(true) { _, error ->
-            if (error != null) {
-                // If we're here, the session token could not be refreshed and the account probably needs to be re-added.
-                isAccountManaged = false
-                GuiUtil.openScreen { screen }
-                ServerConnectionUtil.hasRefreshed = true
-                Essential.logger.warn("Session token no longer valid: {}", error)
-            } else {
-                // The session was successfully refreshed - let's connect to the server again!
-                if (serverDataInfo.serverData != null) {
-                    MinecraftUtils.connectToServer(serverDataInfo.serverData, parentScreen)
-                } else {
-                    val hostAndPort = "${serverDataInfo.ip}:${serverDataInfo.port}"
-                    MinecraftUtils.connectToServer(hostAndPort, hostAndPort, previousScreen = parentScreen)
-                }
-                ServerConnectionUtil.hasRefreshed = true
-            }
+    private suspend fun refreshAndRejoin() {
+        try {
+            AccountManager.refreshCurrentSession(true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (error: Exception) {
+            // If we're here, the session token could not be refreshed and the account probably needs to be re-added.
+            Essential.logger.warn("Session token no longer valid: {}", error)
+            ServerConnectionUtil.hasRefreshed = true
+            isAccountManaged = false
+            GuiUtil.openScreen { screen } // re-init the screen so it shows the "Add Account" button instead
+            return
+        }
+
+        // The session was successfully refreshed - let's connect to the server again!
+        ServerConnectionUtil.hasRefreshed = true
+        if (serverDataInfo.serverData != null) {
+            MinecraftUtils.connectToServer(serverDataInfo.serverData, parentScreen)
+        } else {
+            val hostAndPort = "${serverDataInfo.ip}:${serverDataInfo.port}"
+            MinecraftUtils.connectToServer(hostAndPort, hostAndPort, previousScreen = parentScreen)
         }
     }
 }

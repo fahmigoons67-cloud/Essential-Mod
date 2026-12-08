@@ -80,11 +80,13 @@ class McWorldsManager(
     override suspend fun startIntegratedServer(worldManager: WorldManager): IntegratedServerManager {
         val mc = Minecraft.getMinecraft()
         val folderName = worldManager.localFolder.name
-        //#if MC>=11900
-        //$$ val worldSummaries = mc.levelStorage.loadSummaries(mc.levelStorage.levelList).get()
-        //#else
-        val worldSummaries = mc.saveLoader.saveList
-        //#endif
+        val worldSummaries = mc.saveLoader.saveList.let { list ->
+            //#if MC >= 1.19
+            //$$ mc.levelStorage.loadSummaries(list).get()
+            //#else
+            list
+            //#endif
+        }
         val worldSummary = worldSummaries.find { it.fileName == folderName }
             ?: throw IllegalArgumentException("Failed to get world summary of `$folderName`")
 
@@ -196,7 +198,11 @@ class McWorldsManager(
     override fun cpuInfo(): String {
         //#if MC>=12105
         //$$ return try {
-        //$$     val processor = oshi.SystemInfo().hardware.processor
+            //#if MC >= 26.4
+            //$$ val processor = oshi.spi.SystemInfoFactory.create().hardware.processor
+            //#else
+            //$$ val processor = oshi.SystemInfo().hardware.processor
+            //#endif
         //$$     "${processor.logicalProcessorCount}x ${processor.processorIdentifier.name}".replace(Regex("\\s+"), " ")
         //$$ } catch (e: Throwable) {
         //$$     "<unknown>"

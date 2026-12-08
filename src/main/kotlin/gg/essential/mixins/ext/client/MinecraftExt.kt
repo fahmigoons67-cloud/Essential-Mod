@@ -43,6 +43,10 @@ interface MinecraftExt {
      * [MainCoroutineDispatcher.immediate] of this dispatcher).
      */
     val `essential$dispatcher`: MainCoroutineDispatcher
+
+    //#if MC >= 1.16
+    //$$ fun `essential$renderFramesUntilResourceReloadDone`()
+    //#endif
 }
 
 val MinecraftExt.executor get() = `essential$executor`

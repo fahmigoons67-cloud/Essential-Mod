@@ -99,6 +99,8 @@ class PenTool(private val editHistory: EditHistory, editableScreenshot: Screensh
     inner class PenVectorStroke(val colorObj: Color, val strokeWidth: Float) :
         VectorStroke(editableScreenshot, colorObj.rgb) {
         val list = mutableListOf<Pair<Float, Float>>()
+
+        fun copy() = PenVectorStroke(colorObj, strokeWidth).also { it.list.addAll(list) }
     }
 
     class RenderState(
