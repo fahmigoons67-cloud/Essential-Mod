@@ -14,6 +14,9 @@ plugins {
 }
 
 repositories {
+    // Prefer mirrors to avoid Maven Central HTTP 429 rate limits in CI.
+    maven(url = "https://maven-central.storage-download.googleapis.com/maven2")
+    maven(url = "https://maven.aliyun.com/repository/central")
     mavenCentral()
     gradlePluginPortal()
     maven(url = "https://maven.fabricmc.net/")
