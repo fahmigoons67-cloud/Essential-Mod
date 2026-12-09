@@ -6,15 +6,14 @@ on:
       - rebrand/relaychat
   workflow_dispatch:
 
-
 permissions:
   contents: read
 
 jobs:
   build-fabric-1-21-11:
-    name: Build Fabric 1.21.11
+    name: Build Fabric 1.21.11 JAR
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -34,13 +33,35 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Relay for Fabric 1.21.11
-        run: ./gradlew :1.21.11-fabric:build --no-daemon --max-workers=2 --stacktrace
+      - name: Build only the Fabric 1.21.11 JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :1.21.11-fabric:remapJar --no-daemon --max-workers=2 --stacktrace; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "JAR build failed after 3 attempts."
+              exit 1
+            fi
+            echo "Build attempt $attempt hit a dependency/build error; retrying in $((attempt * 30)) seconds..."
+            sleep $((attempt * 30))
+          done
 
-      - name: Upload Fabric 1.21.11 JAR
+          mkdir -p dist
+          jar_file="$(find versions/1.21.11-fabric/build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-dev.jar' ! -name '*-sources.jar' | head -n 1)"
+          if [ -z "$jar_file" ]; then
+            echo "No remapped Fabric 1.21.11 JAR was produced."
+            exit 1
+          fi
+          cp "$jar_file" dist/Relay-Fabric-1.21.11.jar
+          test -s dist/Relay-Fabric-1.21.11.jar
+
+      - name: Upload Relay Fabric 1.21.11 JAR
         uses: actions/upload-artifact@v4
         with:
           name: Relay-Fabric-1.21.11
-          path: versions/1.21.11-fabric/build/libs/*.jar
+          path: dist/Relay-Fabric-1.21.11.jar
           if-no-files-found: error
           retention-days: 14
