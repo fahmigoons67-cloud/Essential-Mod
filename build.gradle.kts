@@ -25,7 +25,7 @@ val mcPlatform: String by project.extra
 repositories {
     mavenLocal()
 }
-base.archivesName.set("Essential " + project.name)
+base.archivesName.set("Relay " + project.name)
 
 val stripKotlinMetadata = registerStripKotlinMetadataAttribute("strip-kotlin-metadata")
 
