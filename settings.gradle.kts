@@ -5,6 +5,8 @@ pluginManagement {
         gradlePluginPortal()
         mavenCentral()
         maven("https://maven.fabricmc.net")
+        // Shared Loom tooling resolves these build-time artifacts from Forge Maven; no Forge target is built.
+        maven("https://maven.minecraftforge.net")
         maven("https://maven.architectury.dev/")
         maven("https://repo.essential.gg/repository/maven-public")
     }
