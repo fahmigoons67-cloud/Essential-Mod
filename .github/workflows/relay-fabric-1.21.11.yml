@@ -1,0 +1,47 @@
+name: Build Relay (Fabric 1.21.11)
+
+on:
+  push:
+    branches:
+      - rebrand/relaychat
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-fabric-1-21-11:
+    name: Build Fabric 1.21.11
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java toolchains
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            16
+            17
+            21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Relay for Fabric 1.21.11
+        run: ./gradlew :1.21.11-fabric:build --no-daemon --stacktrace
+
+      - name: Upload Fabric 1.21.11 JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Relay-Fabric-1.21.11
+          path: versions/1.21.11-fabric/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14

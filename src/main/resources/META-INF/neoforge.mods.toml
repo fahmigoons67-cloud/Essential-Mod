@@ -3,11 +3,11 @@ loaderVersion="[1,)"
 license="All rights reserved"
 
 [[mods]]
-modId="essential"
+modId="relay"
 version="${file.jarVersion}"
-displayName="Essential"
-displayURL="https://essential.gg/"
-description="Enhances your Minecraft with powerful features. Host worlds for free. Chat with friends. Create custom outfits. React with emotes. And many quality of life improvements!"
+displayName="Relay"
+displayURL="https://github.com/fahmigoons67-cloud/Essential-Mod"
+description="RelayChat client mod. Connect with friends and communities across Minecraft servers."
 
 [[mixins]]
 config = "mixins.essential.json"

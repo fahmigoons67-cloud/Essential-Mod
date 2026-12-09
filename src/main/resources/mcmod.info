@@ -1,16 +1,17 @@
 [
   {
-    "modid": "essential",
-    "name": "Essential",
-    "description": "Enhances your Minecraft with powerful features. Host worlds for free. Chat with friends. Create custom outfits. React with emotes. And many quality of life improvements!",
+    "modid": "relay",
+    "name": "Relay",
+    "description": "RelayChat client mod. Connect with friends and communities across Minecraft servers.",
     "version": "${version}",
     "mcversion": "${mcVersionStr}",
-    "url": "https://essential.gg/",
+    "url": "https://github.com/fahmigoons67-cloud/Essential-Mod",
     "updateUrl": "",
     "authorList": [
-      "ModCore Inc"
+      "ModCore Inc",
+      "RelayChat contributors"
     ],
-    "credits": "",
+    "credits": "Based on the Essential project; see upstream notices and licensing.",
     "logoFile": "",
     "screenshots": [],
     "dependencies": []

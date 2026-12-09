@@ -1,5 +1,5 @@
 {
-  "id": "essential",
+  "id": "relay",
   "version": "${version}",
   "jars": [
     ${jars.get()}

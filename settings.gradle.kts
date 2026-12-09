@@ -26,7 +26,7 @@ if (!System.getenv().containsKey("NO_GIT_SUBMODULES")) {
     }
 }
 
-rootProject.name = "Essential"
+rootProject.name = "RelayChat"
 rootProject.buildFileName = "root.gradle.kts"
 
 include(":elementa:statev2")
