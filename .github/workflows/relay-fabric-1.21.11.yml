@@ -28,6 +28,7 @@ jobs:
           distribution: temurin
           java-version: |
             8
+            16
             17
             21
 
