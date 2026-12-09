@@ -6,9 +6,6 @@ on:
       - rebrand/relaychat
   workflow_dispatch:
 
-concurrency:
-  group: relay-fabric-1-21-11
-  cancel-in-progress: true
 
 permissions:
   contents: read
