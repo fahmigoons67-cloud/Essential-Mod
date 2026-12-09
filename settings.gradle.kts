@@ -1,9 +1,10 @@
 
 pluginManagement {
     repositories {
-        gradlePluginPortal()
-        // Google-hosted Maven Central mirror reduces failures when Maven Central rate-limits CI.
+        // Use mirrors before Maven Central to avoid CI failures from Central's HTTP 429 limits.
         maven("https://maven-central.storage-download.googleapis.com/maven2")
+        maven("https://maven.aliyun.com/repository/central")
+        gradlePluginPortal()
         mavenCentral()
         maven("https://maven.fabricmc.net")
         maven("https://maven.architectury.dev/")
