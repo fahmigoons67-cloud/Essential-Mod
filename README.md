@@ -1,17 +1,28 @@
 # RelayChat (Relay)
 
-Relay is the Minecraft client mod for the RelayChat project.
+Relay is a Minecraft Fabric mod for Minecraft 1.21.11.
 
-This repository is a rebranded and modified fork of the Essential project. The initial rebrand updates the public mod identity and loader metadata while retaining upstream internal package names, mixin configuration names, and asset paths where changing them would risk breaking compatibility.
+## Supported build
+
+- Minecraft: 1.21.11
+- Loader: Fabric
+- Java: 21
+- Output: `Relay-Fabric-1.21.11.jar`
+
+This repository's Gradle settings and GitHub Actions workflow are configured for this target only. Forge, NeoForge, and other Minecraft versions are not included in the active build.
+
+## Build locally
+
+```bash
+./gradlew :1.21.11-fabric:remapJar --no-daemon
+```
+
+The remapped JAR is produced under `versions/1.21.11-fabric/build/libs/`.
 
 ## Project status
 
-This is an initial branding pass, not a completed conversion of every Essential feature or backend service into RelayChat. Existing upstream functionality and integrations may still be present and may require separate replacement or removal.
+Relay is an initial rebrand and modification of Essential. Some shared upstream implementation, package names, and compatibility code remain because removing them without replacing dependent functionality can break the mod. The active build target is Fabric 1.21.11 only.
 
 ## Attribution and licensing
 
-This project is based on Essential. Original authorship notices and applicable upstream licensing terms must be respected. The upstream repository metadata currently identifies the source as "All rights reserved"; do not assume this fork is open source or that redistribution rights extend beyond the permission granted by the relevant rights holders.
-
-## Build
-
-See the existing Gradle build files and workflow configuration for the supported build process.
+This project is based on Essential. Preserve applicable author notices and comply with the rights holder's licensing and permissions. Do not assume that the source is freely redistributable.
