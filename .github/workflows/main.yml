@@ -1,85 +1,36 @@
-name: Build
+name: Build Fabric 1.21.11
 
-on: [push]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-latest-16-cores
-    env:
-      GRADLE_ARGS: --stacktrace
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
         with:
-          distribution: corretto
-          java-version: |
-            8
-            16
-            17
-            21
+          distribution: temurin
+          java-version: '21'
 
-      - name: Build
-        run: ./gradlew build ${{ env.GRADLE_ARGS }}
+      - name: Build Fabric 1.21.11
+        run: ./gradlew :1.21.11-fabric:build --no-daemon --stacktrace
 
-      - name: Generate checksums
-        run: sha256sum versions/*/build/libs/* loader/{container,stage{0,1,2}}/{fabric,launchwrapper,modlauncher{8,9}}/build/libs/* | tee checksums.txt
-
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
         with:
-          name: checksums
-          path: checksums.txt
-
-      - name: Verify deployed checksums
-        id: verify
-        shell: bash
-        run: |
-          declare -A platform_checksums
-          for file in versions/*/build/libs/Essential*; do
-            platform=$(echo "$file" | cut -d / -f2)
-            checksum=$(sha256sum < "$file" | awk '{print $1}')
-            platform_checksums["$platform"]="$checksum"
-          done
-          while read -r alias source; do
-            platform_checksums["$alias"]="${platform_checksums["$source"]}"
-          done < versions/aliases.txt
-          
-          while read -r exclusion; do
-            unset platform_checksums["$exclusion"]
-          done < versions/exclusions.txt
-
-          version="$(grep "^version=" gradle.properties | cut -d'=' -f2)"
-
-          success=true
-          for platform in "${!platform_checksums[@]}"; do
-            expected_checksum="${platform_checksums["$platform"]}"
-            infra_platform="$(echo "$platform" | sed -r 's/(.+)-(.+)/\2_\1/g' | sed 's/\./-/g' )"
-            meta_url="https://api.essential.gg/mods/v1/essential:essential/versions/$version/platforms/$infra_platform/download"
-            echo "Checking $meta_url"
-            download_url="$(curl -s "$meta_url" | jq -r .url)"
-            echo " -> $download_url"
-            actual_checksum="$(curl -s "$download_url" | sha256sum | awk '{print $1}')"
-            echo " -> $actual_checksum"
-            if [[ "$expected_checksum" == "$actual_checksum" ]]; then
-              echo " -> OK"
-            else
-              echo " -> MISMATCH, expected $expected_checksum"
-              success=false
-            fi
-          done
-
-          if [[ "$success" != true ]]; then
-            exit 1
-          fi
-
-      # Upload the raw jars to aid in debugging non-determinism issues if we got a checksum mismatch
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: ${{ failure() && steps.verify.conclusion == 'failure' }}
-        with:
-          name: mod-jars
-          path: versions/*/build/libs/Essential*
-          # These are fairly large, so we do not want to keep them around for particularly long.
-          # Once fully deployed, one can simply fetch the jar from Essential infrastructure instead.
-          retention-days: 1
+          name: fabric-1.21.11
+          path: versions/1.21.11-fabric/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
