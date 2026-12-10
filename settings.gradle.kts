@@ -22,7 +22,7 @@ if (!System.getenv().containsKey("NO_GIT_SUBMODULES")) {
     }
 }
 
-rootProject.name = "Essential"
+rootProject.name = "RelayMod"
 rootProject.buildFileName = "root.gradle.kts"
 
 include(":elementa:statev2")
