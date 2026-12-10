@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "essential",
+  "id": "relaymod",
   "version": "${version}",
   "environment": "client",
   "mixins": [
@@ -14,13 +14,13 @@
       "file": "essential-loader.jar"
     }
   ],
-  "name": "Essential",
-  "description": "Enhances your Minecraft with powerful features. Host worlds for free. Chat with friends. Create custom outfits. React with emotes. And many quality of life improvements!",
+  "name": "RelayMod",
+  "description": "RelayMod brings friends, private messaging, and community chat to Minecraft.",
   "icon": "assets/essential/textures/essential.png",
-  "authors": ["ModCore Inc"],
+  "authors": ["RelayMod contributors"],
   "contact": {
-    "homepage": "https://essential.gg/",
-    "issues": "https://essential.gg/support"
+    "homepage": "https://github.com/fahmigoons67-cloud/Essential-Mod",
+    "issues": "https://github.com/fahmigoons67-cloud/Essential-Mod/issues"
   },
   "depends": {
     "fabricloader": ">0.12"
